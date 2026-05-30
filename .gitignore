@@ -1,0 +1,30 @@
+# === 100MB+ 大文件 ===
+pretrained_models/Universal_preference_V3_best.pth
+facial_preference/output/
+
+# === Python ===
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# === 日志 ===
+logs/
+
+# === 系统文件 ===
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# === IDE ===
+.vscode/
+.idea/
+
+# === 压缩包 ===
+*.tar.gz
+*.zip
+*.rar
