@@ -1,0 +1,119 @@
+=== A01 | Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis
+    cr sim=0.59 | 10.52202/079017-0224 | 2024 | Adapting Diffusion Models for Improved Prompt Compliance and Controlla
+    cr sim=0.45 | 10.1117/1.jei.33.4.043003 | 2024 | Real-world image denoising via efficient diffusion model with controll
+    cr sim=0.42 | 10.3397/in_2024_3071 | 2024 | Assessing the behavior of highly damped multilayered structures with c
+    cr sim=0.36 | 10.1016/j.media.2026.104191 | 2026 | Controllable synthesis of dermoscopic images using diffusion models fo
+=== A02 | GenColor: Generative and Expressive Color Enhancement with Pixel-Perfect Texture Preservation
+    cr sim=1.00 | 10.52202/085713-3595 | 2025 | GenColor: Generative and Expressive Color Enhancement with Pixel-Perfe
+    cr sim=0.48 | 10.1145/3706598.3713418 | 2025 | GenColor: Generative Color-Concept Association in Visual Design
+    cr sim=0.42 | 10.1016/j.eswa.2026.133740 | 2027 | An unsupervised generative adversarial network for fundus image super-
+    cr sim=0.36 | 10.1038/s41598-024-63259-6 | 2024 | Remote sensing image dehazing using generative adversarial network wit
+=== A03 | Language-based Photo Color Adjustment for Graphic Designs
+    cr sim=1.00 | 10.1145/3592111 | 2023 | Language-based Photo Color Adjustment for Graphic Designs
+    cr sim=0.82 | 10.1145/3447647 | 2021 | Selective Region-based Photo Color Adjustment for Graphic Designs
+    cr sim=0.50 | 10.1007/978-1-4842-4974-1_5 | 2019 | Colorize Photo with Adobe Color Themes and Adjustment Layers
+    cr sim=0.47 | 10.47939/es.v3i1.007 | 2022 | Research on the Application of Color Language in Computer Graphic Desi
+    PDF -> https://arxiv.org/pdf/2308.03059
+=== A04 | Neural Preset for Color Style Transfer
+    cr sim=1.00 | 10.1109/cvpr52729.2023.01362 | 2023 | Neural Preset for Color Style Transfer
+    cr sim=0.58 | 10.1109/wacv48630.2021.00216 | 2021 | Deep Preset: Blending and Retouching Photos with Color Style Transfer
+    cr sim=0.49 | 10.1145/3395260.3395286 | 2020 | A Scale-adaptive Color Preservation Neural Style Transfer Method
+    cr sim=0.41 | 10.1109/i-span.2018.00039 | 2018 | Two-Stage Color ink Painting Style Transfer via Convolution Neural Net
+=== A05 | Learning Image Harmonization in the Linear Color Space
+    cr sim=1.00 | 10.1109/iccv51070.2023.01155 | 2023 | Learning Image Harmonization in the Linear Color Space
+    cr sim=0.58 | 10.1109/cw.2013.57 | 2013 | Visualization and Color Harmonization Using Coloroid Color Space
+    cr sim=0.54 | 10.1016/j.engappai.2025.110277 | 2025 | Learning multi-color curve for image harmonization
+    cr sim=0.50 | 10.1109/ccdc.2014.6852956 | 2014 | Image fusion based on constant parameters color transfer in linear col
+=== A06 | Color Shift Estimation-and-Correction for Image Enhancement
+    cr sim=1.00 | 10.1109/cvpr52733.2024.02399 | 2024 | Color Shift Estimation-and-Correction for Image Enhancement
+    cr sim=0.59 | 10.1109/cisp-bmei51763.2020.9263505 | 2020 | Simple Estimation of Red Channel¡¯s Transmittance and Balanced Color Co
+    cr sim=0.48 | 10.1088/2631-8695/ae5ebf | 2026 | A unified framework for underwater image enhancement via color shift e
+    cr sim=0.44 | 10.1109/tci.2025.3564112/mm1 | None | Adaptive Luminance Enhancement and High-Fidelity Color Correction for 
+=== A07 | VODiff: Controlling Object Visibility Order in Text-to-Image Generation
+    cr sim=1.00 | 10.1109/cvpr52734.2025.01713 | 2025 | VODiff: Controlling Object Visibility Order in Text-to-Image Generatio
+    cr sim=0.63 | 10.1002/9781119414124.ch6 | 2017 | Controlling Object Visibility and Appearance
+    cr sim=0.63 | 10.1002/9781119415558.ch6 | 2016 | Controlling Object Visibility and Appearance
+    cr sim=0.57 | 10.5220/0014456400004084 | 2026 | Early-Retry Regeneration Framework for Improving Object-Sufficiency in
+=== A08 | Control Color: Multimodal Diffusion-based Interactive Image Colorization
+    cr sim=1.00 | 10.1007/s11263-025-02549-6 | 2025 | Control Color: Multimodal Diffusion-Based Interactive Image Colorizati
+    cr sim=0.66 | 10.1109/icip61757.2026.11630500 | 2026 | M-Color: Mllm-Guided Diffusion Models for Image Colorization
+    cr sim=0.52 | 10.31142/ijtsrd18184 | 2018 | Turning Diffusion Based Image Colorization Into Efficient Color Compre
+    cr sim=0.52 | 10.1109/tip.2016.2627800 | 2017 | Turning Diffusion-Based Image Colorization Into Efficient Color Compre
+=== A09 | Exploring Palette based Color Guidance in Diffusion Models
+    cr sim=1.00 | 10.1145/3746027.3755527 | 2025 | Exploring Palette based Color Guidance in Diffusion Models
+    cr sim=0.51 | 10.1109/tvcg.2025.3546210/mm1 | None | Palette-based color harmonization_supp1-3546210.pdf
+    cr sim=0.49 | 10.1021/acs.jcim.5c01166.s001 | None | General Binding Affinity Guidance for Diffusion Models in Structure-Ba
+    cr sim=0.49 | 10.1021/acs.jcim.5c01166.s002 | None | General Binding Affinity Guidance for Diffusion Models in Structure-Ba
+=== A10 | Palette Aligned Image Diffusion
+    cr sim=1.00 | 10.1111/cgf.70384 | 2026 | Palette Aligned Image Diffusion
+    cr sim=0.77 | 10.1145/3528233.3530757 | 2022 | Palette: Image-to-Image Diffusion Models
+    cr sim=0.43 | 10.2139/ssrn.5518984 | 2025 | PoseFA: Pose-Aligned Diffusion for Realistic Human Image Generation
+    cr sim=0.43 | 10.1016/j.dsp.2026.106030 | 2026 | PoseFA: Pose-aligned diffusion for realistic human image generation
+=== A11 | Adding Conditional Control to Text-to-Image Diffusion Models
+    cr sim=1.00 | 10.1109/iccv51070.2023.00355 | 2023 | Adding Conditional Control to Text-to-Image Diffusion Models
+    cr sim=0.80 | 10.52202/085713-5149 | 2025 | DISCO: DISCrete nOise for Conditional Control in Text-to-Image Diffusi
+    cr sim=0.76 | 10.1609/aaai.v39i7.32828 | 2025 | EMControl: Adding Conditional Control to Text-to-Image Diffusion Model
+    cr sim=0.68 | 10.1109/cvpr52729.2023.01368 | 2023 | Conditional Text Image Generation with Diffusion Models
+=== A12 | Palette: Image-to-Image Diffusion Models
+    cr sim=1.00 | 10.1145/3528233.3530757 | 2022 | Palette: Image-to-Image Diffusion Models
+    cr sim=0.77 | 10.1111/cgf.70384 | 2026 | Palette Aligned Image Diffusion
+    cr sim=0.47 | 10.1006/gmip.1995.1035 | 1995 | Color Palette Restoration
+    cr sim=0.45 | 10.1007/978-3-319-93006-0_3 | 2018 | Nonlinear Diffusion-Based Image Restoration Models
+    PDF -> https://dl.acm.org/doi/pdf/10.1145/3528233.3530757
+=== A13 | DDColor: Towards Photo-Realistic Image Colorization via Dual Decoders
+    cr sim=1.00 | 10.1109/iccv51070.2023.00037 | 2023 | DDColor: Towards Photo-Realistic Image Colorization via Dual Decoders
+    cr sim=0.69 | 10.1145/3707292.3707375 | 2024 | STC-Colornet: Fully Automatic Video Colorization via Dual Decoders
+    cr sim=0.54 | 10.5220/0006570002700278 | 2018 | Towards Image Colorization with Random Forests
+    cr sim=0.50 | 10.1109/icip.2008.4711790 | 2008 | Realistic colorization via the structure tensor
+=== A14 | Controllable Generation with Text-to-Image Diffusion Models: A Survey
+    cr sim=1.00 | 10.1109/tpami.2025.3646548 | 2026 | Controllable Generation With Text-to-Image Diffusion Models: A Survey
+    cr sim=0.66 | 10.31881/tlr.2026.3849 | 2026 | Controllable Generation of Embroidery Images Method Based on Diffusion
+    cr sim=0.54 | 10.5220/0014635000004084 | 2026 | Synthetic Aerial Image Generation with Controllable Diffusion Models f
+    cr sim=0.50 | 10.14711/thesis-991013340348103412 | None | Towards trustworthy visual generative models : reliable and controllab
+=== A15 | T2I-Adapter: Learning Adapters to Dig out More Controllable Ability for Text-to-Image Diffusion Models
+    cr sim=1.00 | 10.1609/aaai.v38i5.28226 | 2024 | T2I-Adapter: Learning Adapters to Dig Out More Controllable Ability fo
+    cr sim=0.61 | 10.20944/preprints202408.1035.v1 | 2024 | Exploring Controllable Ability through Text-to-Image Diffusion Model f
+    cr sim=0.52 | 10.1109/tmm.2026.3717482 | 2026 | AI-T2I: Aggregating-and-Isolating Cross-Attention to Diffusion Models 
+    cr sim=0.47 | 10.1109/iscait69154.2026.11477450 | 2026 | T2I-DiT: An Efficient and Controllable Transformer Diffusion Model for
+    PDF -> https://ojs.aaai.org/index.php/AAAI/article/download/28226/28447
+=== B01 | Personalized Preference Fine-tuning of Diffusion Models
+    cr sim=1.00 | 10.1109/cvpr52734.2025.00751 | 2025 | Personalized Preference Fine-tuning of Diffusion Models
+    cr sim=0.66 | 10.1109/wacv61041.2025.00356 | 2025 | DreamBlend: Advancing Personalized Fine-Tuning of Text-to-Image Diffus
+    cr sim=0.59 | 10.20944/preprints202506.1778.v1 | 2025 | Theoretical Limits of Feedback Alignment in Preference-based Fine-tuni
+    cr sim=0.52 | 10.1109/raiie70320.2026.11566962 | 2026 | ZAb-LoRA: Adaptive Low-Rank Fine-Tuning for Personalized Generation wi
+=== B02 | Personalized Image Editing in Text-to-Image Diffusion Models
+    cr sim=0.83 | 10.1109/cvpr52729.2023.00584 | 2023 | SINE: SINgle Image Editing with Text-to-Image Diffusion Models
+    cr sim=0.73 | 10.1609/aaai.v39i4.32424 | 2025 | Energy-Guided Optimization for Personalized Image Editing with Pretrai
+    cr sim=0.71 | 10.52202/085713-5592 | 2025 | Personalized Image Editing in Text-to-Image Diffusion Models via Colla
+    cr sim=0.66 | 10.1109/ijcnn60899.2024.10649901 | 2024 | CDM: Text-Driven Image Editing with Composable Diffusion Models
+=== B03 | ImageReward: Learning and Evaluating Human Preferences for Text-to-Image Generation
+    cr sim=1.00 | 10.52202/075280-0700 | 2023 | ImageReward: Learning and Evaluating Human Preferences for Text-to-Ima
+    cr sim=0.75 | 10.1145/3581783.3612831 | 2023 | Learning and Evaluating Human Preferences for Conversational Head Gene
+    cr sim=0.50 | 10.1109/iccv51701.2025.02129 | 2025 | Cycle Consistency as Reward: Learning Image-Text Alignment Without Hum
+    cr sim=0.48 | 10.5220/0013510500004619 | 2024 | Research on Text-to-Image Generation Method Based on GAN
+=== B04 | Pick-a-Pic: An Open Dataset of User Preferences for Text-to-Image Generation
+    cr sim=1.00 | 10.52202/075280-1594 | 2023 | Pick-a-Pic: An Open Dataset of User Preferences for Text-to-Image Gene
+    cr sim=0.59 | 10.1109/fg61629.2025.11099285 | 2025 | FERGI: Automatic Scoring of User Preferences for Text-to-Image Generat
+    cr sim=0.52 | 10.1109/iccv51701.2025.01879 | 2025 | ROVI: A VLM-LLM Re-Captioned Dataset for Open-Vocabulary Instance-Grou
+    cr sim=0.39 | 10.54941/ahfe1004269 | 2023 | Exploring Anime Character Image Generation Based on User Preferences
+=== B05 | Diffusion Model Alignment Using Direct Preference Optimization
+    cr sim=1.00 | 10.1109/cvpr52733.2024.00786 | 2024 | Diffusion Model Alignment Using Direct Preference Optimization
+    cr sim=0.53 | 10.2139/ssrn.7149198 | 2026 | GIT-DPO: Gradient-Informed Token-Weighted Direct Preference Optimizati
+    cr sim=0.53 | 10.52202/079017-3630 | 2024 | Cal-DPO: Calibrated Direct Preference Optimization for Language Model 
+    cr sim=0.53 | 10.36227/techrxiv.175427207.75884899/v1 | 2025 | Maximizing Scalable AI: Efficient Language Model Adaptation Using Fine
+=== B06 | Personalized Image Aesthetics Assessment with Rich Attributes
+    cr sim=1.00 | 10.1109/cvpr52688.2022.01924 | 2022 | Personalized Image Aesthetics Assessment with Rich Attributes
+    cr sim=0.67 | 10.32657/10356/202338 | None | Personalized and collaborative image aesthetics assessment
+    cr sim=0.67 | 10.1109/icip61757.2026.11630354 | 2026 | Enhancing Zero-Shot Personalized Image Aesthetics Assessment With Prof
+    cr sim=0.65 | 10.1109/icme55011.2023.00065 | 2023 | Federated Learning for Personalized Image Aesthetics Assessment
+=== B07 | Consensus and Subjectivity of Skin Tone Annotation for ML Fairness
+    cr sim=1.00 | 10.52202/075280-1320 | 2023 | Consensus and Subjectivity of Skin Tone Annotation for ML Fairness
+    cr sim=0.58 | 10.1145/3593013.3594114 | 2023 | Skin Deep: Investigating Subjectivity in Skin Tone Annotations for Com
+    cr sim=0.55 | 10.1145/3805689.3806510 | 2026 | The Consensus Trap: Dissecting Subjectivity and the ¡°Ground Truth¡± Ill
+    cr sim=0.50 | 10.2139/ssrn.7197512 | 2026 | Colorimeter-Supervised Skin Tone Estimation from Dermatoscopic Images 
+=== B08 | A Framework for Portrait Stylization with Skin-Tone Awareness and Nudity Identification
+    cr sim=1.00 | 10.1109/icassp48485.2024.10447593 | 2024 | A Framework for Portrait Stylization with Skin-Tone Awareness and Nudi
+    cr sim=0.43 | 10.1109/tcsvt.2024.3407135/mm2 | None | HyperStyle3D: Text-Guided 3D Portrait Stylization via Hypernetworks_su
+    cr sim=0.41 | 10.1109/tcsvt.2024.3407135/mm1 | None | HyperStyle3D: Text-Guided 3D Portrait Stylization via Hypernetworks_su
+    cr sim=0.34 | 10.1109/tmm.2024.3521829/mm1 | None | Quality-guided Skin Tone Enhancement for Portrait Photography_supp1-35
+=== B09 | Human Preference Score v2: A Solid Benchmark for Evaluating Human Preferences of Text-to-Image Synthesis

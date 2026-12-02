@@ -1,0 +1,1066 @@
+=== Page 1 ===
+1
+Quality-guided Skin Tone Enhancement
+for Portrait Photography
+Shiqi Gao∗, Huiyu Duan∗, Xinyue Li, Kang Fu, Yicong Peng, Qihang Xu, Yuanyuan Chang,
+Jia Wang, Xiongkuo Min†, Member, IEEE, and Guangtao Zhai†, Senior Member, IEEE
+Abstract—In recent years, learning-based color and tone en-
+hancementmethodsforphotoshavebecomeincreasinglypopular.
+However, most learning-based image enhancement methods just
+Image Quality Image Quality
+learn a mapping from one distribution to another based on Assessment Scores
+one dataset, lacking the ability to adjust images continuously
+and controllably. It is important to enable the learning-based
+enhancement models to adjust an image continuously, since in Adjusted images Guide
+many cases we may want to get a slighter or stronger enhance- with various qualities
+ment effect rather than one fixed adjusted result. In this paper, Negative
+we propose a quality-guided image enhancement paradigm that
+Image
+enables image enhancement models to learn the distribution of Enhancement
+imageswithvariousqualityratings.Bylearningthisdistribution,
+Positive
+image enhancement models can associate image features with
+their corresponding perceptual qualities, which can be used to Raw image Enhanced images guided
+adjust imagescontinuously accordingto differentquality scores. by various quality scores
+Tovalidatetheeffectivenessofourproposedmethod,asubjective Fig. 1. Quality-guided Image Enhancement Paradigm. Our framework first
+quality assessment experiment is first conducted, focusing on appliesimagequalityassessmentforarawimageandvariousadjustedimages
+skin tone adjustment in portrait photography. Guided by the toobtainthequalityscoresfortheadjustedimages,thenutilizesarawimage
+andthecorrespondingqualityscoreofanadjustedimageastheinputforthe
+subjective quality ratings obtained from this experiment, our
+enhancementnetwork,andoptimizesthenetworktomaketheoutputenhanced
+method can adjust the skin tone corresponding to different
+imageascloseaspossibletotheadjustedimage.“Positive”and“Negative”
+quality requirements. Furthermore, an experiment conducted
+representbetterperceptualqualityandworseperceptualqualitycomparedto
+on 10 natural raw images corroborates the effectiveness of our therawimage,respectively.
+modelinsituationswithfewersubjectsandfewershots,andalso
+demonstrates its general applicability to natural images. Our With the advancement of machine learning techniques,
+project page is https://github.com/IntMeGroup/quality-guided- many learning-based automatic photo enhancement methods
+enhancement. have been proposed. Bychkovsky et al. [11] have constructed
+IndexTerms—Quality-guided,imageenhancement,3Dlookup a MIT-Adobe FiveK dataset, which contains 5000 raw images
+table, skin tone, image quality assessment. with corresponding human-retouched ground-truth images.
+I. INTRODUCTION Based on this dataset, some conventional machine learning-
+DIGITAL photos taken in various uncontrolled environ- based methods have been proposed to enhance the quality of
+ments may suffer from low dynamic ranges or distorted images [11], [12]. Recently, benefiting from the advancement
+color tones [1]–[4]. Although several cascaded modules such of deep learning, many deep neural network-based methods
+as white balance, exposure compensation, hue or saturation have been proposed for image enhancement [13]–[17]. Con-
+adjustment, tone mapping and gamma correction, etc., are sidering the computational and memory costs of these deep
+generally applied in digital cameras [5], [6], which are man- learning-based methods are heavy, some studies have also
+ually tuned by experienced engineers, the output images may explored to use 3D lookup tables (LUTs) to conduct image
+still need post-processing or retouching to further enhance enhancement [9], [18], [19], which is a more lightweight but
+the visual quality [6]–[8]. However, photo retouching is a effective method. However, most of these methods just learn
+complicatedtaskandusuallyrequiresexpertiseinphotography a mapping from one distribution to another distribution based
+and professional processing softwares such as PhotoShop [9]. ononedataset,whiletheoutputofanenhancementmodelfor
+Moreover, users generally have diverse preferences for image a given input is fixed. Thus, it is hard to retouch the output
+aesthetics[10],thusfordifferentusers,theexpecteddegreeof basedonthesemodelstomakeitconformtothevisualquality
+image enhancement may be different. of various users.
+∗ Equalcontribution. Various image enhancement methods generate enhanced
+† Co-correspondingauthors. images with various qualities. Many subjective and objective
+Shiqi Gao, Huiyu Duan, Xinyue Li, Kang Fu, Yicong Peng, Jia Wang, image quality assessment models have been proposed to
+Xiongkuo Min and Guangtao Zhai are with the Institute of Image Commu-
+evaluatetheperceptualqualityforlow-lightenhancement[20]
+nication and Network Engineering, Shanghai Jiao Tong University, Shang-
+hai 200240, China (e-mail: shiqigao@sjtu.edu.cn; huiyuduan@sjtu.edu.cn; or haze image enhancement [21], [22]. However, few studies
+xinyueli@sjtu.edu.cn; fuk20-20@sjtu.edu.cn; jack-sparrow@sjtu.edu.cn; ji- have explored the quality assessment for image retouching
+awang@sjtu.edu.cn;minxiongkuo@sjtu.edu.cn;zhaiguangtao@sjtu.edu.cn).
+[23]–[25]. One objective for image quality assessment is to
+QihangXuandYuanyuanChangarewithTRANSSION,shanghai200240,
+China(e-mail:qihang.xu@transsion.com,yuanyuan.chang@transsion.com). introducehumanopinionforenhancingimages[26].However,
+4202
+nuJ
+22
+]VC.sc[
+1v84851.6042:viXra
+
+=== Page 2 ===
+2
+most current works only study the problem of assessing image enhancement. Kim et al. [27] proposed to perform
+the performance of image enhancement models, while image convolutionthroughsmoothingandsharpeningoperatorstoin-
+enhancement methods based on various quality scores have creaseimageclarity.Vanetal.[28]proposedtoperformfilter
+rarely been studied. correction on the frequency domain for image enhancement.
+In this paper, we propose a novel quality-guided image en- Recently, many learning-based image enhancement methods
+hancementframeworkthatenablesimageenhancementmodels have been proposed. Gharbi et al. [13] presented a CNN-
+toadjust animagecontinuously andcontrollably.Specifically, based bilateral learning framework to predict the coefficients
+we first apply the proposed framework to 3D LUT image in bilateral space and then enhance the image quality. Liu et
+enhancement methods due to their feasibility in practical ap- al. [29] used a global parameter extractor subnetwork and a
+plications.Theproposedframeworkguidesthe3DLUTimage local feature extractor subnetwork to learn global and local
+enhancement model to learn the distribution of images with features and then enhance images correspondingly.
+various quality labels, and associate image features with their
+B. Learnable Lookup Tables
+correspondingperceptualqualityscores.Therefore,duringthe
+Recently, some works have studied using learnable 3D
+inference process, the image enhancement model can adjust
+LUTs to perform image enhancement considering the high
+an image according to various quality scores. To validate
+computational efficiency of the 3D LUT. Zeng et al. [9]
+the effectiveness of the proposed framework, we conduct
+presented the first work of combining 3D LUTs and deep
+an experiment on the skin tone adjustment task for portrait
+neural networks, which uses a lightweight CNN to predict the
+photographysinceusersusuallywouldliketoadjusttheimage
+weights of multiple learnable 3D LUTs, and then performs
+skin tone slightly according to their own preferences. We
+imageenhancementbasedonthefusedLUT.Wangetal.[30]
+first construct a skin tone image quality assessment database
+replaced the lightweight CNN with a lightweight dual-head
+(STIQAD) which includes 85 raw portrait images and 1105
+weight prediction network, which outputs a 1D weight vector
+adjusted face images with corresponding mean opinion scores
+for basic 3D LUT fusion and a 3D weight map for pixel-
+(MOSs) collected from 20 subjects. By predicting an adjusted
+level category fusion. Yang et al. [18] proposed to modify
+image using the corresponding raw image and quality label,
+the uniform sampling in original 3D LUT to non-uniform
+the image enhancement model can associate the quality score
+sampling, and use lightweight CNN to predict non-uniform
+with the corresponding adjustment strategy and adjust skin
+sampling coordinates. Yang et al. [19] further proposed a
+tone according to different preferences. Moreover, we further
+separable adaptive lookup table method for real-time image
+validate the effectiveness of our proposed method on natural
+enhancement, which separately predicts 1D and 3D LUTs for
+images,andtheexperimentalresultsalsodemonstratethatour
+improving performance.
+frameworkcanworkwellinsituationswithfewersubjectsand
+fewerinstances.Extensiveadditionalexperimentsdemonstrate C. Quality Assessment for Enhanced Images
+the generalization and adaptation ability of our framework. Manyworkshavestudiedtheperceptualqualityassessment
+The contributions are summarized as follows. [31]–[34] for image enhancement. Chen et al. [35] conducted
+• We propose a novel quality-guided image enhancement a subjective quality assessment experiment by comparing two
+framework, which can control the image enhancement enhancedresults,andproposedano-referenceIQAmodel.Gu
+process according to quality scores. et al. [23] proposed a no-reference image quality assessment
+• A skin tone image quality assessment database is estab- model for enhanced images with big data. Min et al. [21]
+lished,whichincludesrawportraitimages,theiradjusted conducted a double-stimulus subjective quality assessment
+images and the corresponding quality scores of these experiment for dehazed images and proposed an objective
+adjusted images. quality assessment model. Zhai et al. [20] constructed a
+• We apply the proposed framework on the 3D LUT im- low-light enhancement image quality assessment database,
+age enhancement method and conduct the quality-guided and proposed a full-reference low-light enhancement quality
+image enhancement on the STIQAD, and comprehen- assessment model. However, most of these quality assessment
+sive experimental results demonstrate that our proposed works only consider performing IQA for enhanced images,
+frameworkcanachievecontinuousandcontrollableimage while image enhancement based on quality assessment has
+enhancement. rarely been studied.
+• Extensive additional experiments demonstrate the gen- III. SKINTONEIMAGEQUALITYASSESSMENTDATABASE
+eralization and adaptation ability of our method, which
+(STIQAD)
+include enhancing on natural images, replacing the sub-
+We first construct a skin tone image quality assessment
+jective MOSs with objective IQA scores, using other
+database to address the absence of a corresponding image
+image enhancement algorithm, performing user-specific
+retouching quality assessment database. Skin tone plays a
+enhancements, etc.
+significant role for the perceived quality of portrait images
+captured by smart devices or cameras [36]–[38]. The purpose
+II. RELATEDWORK
+of this database is to associate the various skin tones and the
+A. Image Enhancement
+corresponding mean perceptual qualities, which can be used
+Imageenhancementaimsatadjustingimagestomakethem
+to facilitate image enhancement models to learn the quality
+more conformed to human visual preferences. Traditional
+distribution of various skin colors. The detailed process of
+methods mainly use manually extracted features to perform
+constructing the STIQAD is introduced as follows.
+
+=== Page 3 ===
+3
+2500
+2000
+1500
+1000
+500
+0
+-2.0 -1.5 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0 2.5
+Fig.2. Anillustrationoftheuserinterfaceofthesubjectiveskintonequality scores
+assessmentexperiment.
+A. Image Selection and Processing
+Wecollect85portraitimagescoveringawiderangeofskin
+tones and apply various color adjustments to these images.
+Specifically, we first convert the pixel colors from the RGB
+space to the CIELAB space, and randomly adjust the A
+and B values in a specific range while keeping the L value
+unchanged, since we mainly focus on the tone adjustment
+rather than the lightness adjustment. This step generates a
+large number of adjusted images with various tones, but
+most adjusted images are of low perceived quality. Then we
+manually screen these adjusted images to balance the low-
+qualityandhigh-qualityadjustedsamplesforeachrawstimuli
+[39].Duringtheprocessofscreening,weremovesampleswith
+similar visual appearances to ensure diversity in the dataset.
+Typically,thelow-qualitysamplesweretainedexhibitvarying
+degrees of different color casts. It should be noted that some
+over-tuned samples are discarded though some subjects may
+givethemhigh-qualityscores,sincevarioussubjectsmayhave
+largedifferencesinscoringtheseimages[40]–[42],whichmay
+affect the performance of quality guidance [43], [44]. As a
+result, we acquire 13 adjusted images for each raw portrait
+image, and about half of these adjusted images have lower
+perceptual quality and another half have higher perceptual
+quality compared to the raw image. Overall, we acquire 1105
+adjustedfaceimagescorrespondingto85rawportraitimages.
+Since the background part of the portrait image may interfere
+thejudgmentofskintonequality[45],[46],weparsetheface
+partseparately,andonlyskinandfacialareasareshowntothe
+subjects in the subjective experiments as discussed follows.
+B. Psychophysical Experimental Setup
+Experimental environment and apparatus. To mitigate the
+impact of different display parameters and ambient brightness
+on the viewing experience of the subjects, the experiment is
+conducted in a room illuminated solely by the monitor. We
+use a 32-inch LCD monitor to conduct the experiment. The
+color temperature of the display is set to 6,500K, and the
+brightness is adjusted to 50 [47], [48]. Subjects are seated
+approximately 1.5 m away from the monitor, and maintain
+this distance throughout the experiment. This arrangement
+allows the subject to look at the screen without being too
+close, allowing the simultaneous comparison of the left and
+right images. To minimize color shifts caused by viewing the
+display from different angles, subjects are instructed to align
+their heads approximately at the center of the screen.
+Experimental interactive interface. Fig. 2 shows the user
+interface of our subjective skin tone quality experiment. The
+rebmuN
+egamI
+Distribution of valid subjective quality ratings
+Fig.3. Distributionofsubjectivequalityratings.
+left side displays the raw portrait photograph, while the right
+side shows the adjusted image. Subjects are asked to evaluate
+the quality of the adjusted image, by giving the quality rating
+of how much the adjusted image is improved or decreased
+relative to the original image. Unlike the 0-5 scale that is
+usually used in previous IQA studies [26], our subjective
+experiment allows the score bar to be dragged continuously
+between -2.5 and 2.5 points, where a negative value means
+the adjusted image has a lower quality compared to the raw
+image and a positive value represents the adjusted image has
+a higher quality. This method is also a five-level scale with 1
+score representing one level, and each level from -2.5 to 2.5
+means much worse, worse, similar, better, and much better,
+respectively.
+Experimentalprocedure.Assuggestedby[49],aminimum
+of 15 subjects is required in a subjective experiment to ensure
+reliable results. In this work, we recruit 20 experts who have
+expertise in photography and evaluation. Each participant has
+normal or corrected-to-normal vision and color recognition.
+Before scoring, we display 20 pairs of facial images for
+training,includingvariousdegreesofgoodandbadadjustment
+cases. During the experiment, subjects are instructed to take
+breaks every 20 minutes to prevent excessive fatigue.
+C. Data Processing and Analysis
+We follow the suggestions given in [26], [49], [50] to con-
+ducttheoutlierdetectionandsubjectrejection.Specifically,we
+first calculate the kurtosis score of the raw subjective quality
+ratings to judge if it belongs to a Gaussian or non-Gaussian
+category. For Gaussian distribution, the original rating is
+considered an outlier if it exceeds two standard deviations
+from the average rating of the image [51], [52]. For non-
+Gaussian distributions, outliers are determined when they fall
+√
+outside the 20 criterion relative to the average rating of
+the image [26]. Then we reject subjects whose data offset
+exceeds 5%. As a result, 1 subject is screened. From the
+ratingssubmittedbytheremainingvalidsubjects,about2.38%
+of the total subjective evaluations are flagged as outliers and
+subsequently eliminated. Then we compute the average rating
+for each image to derive the final mean opinion score (MOS)
+as follows.
+m −µ 100(z +3)
+z = ij i, z′ = ij , (1) ij σ ij 6
+i
+N
+1 (cid:88)
+MOS = z′ , (2)
+j N ij
+i=1
+where m is the raw rating given by the i-th subject to the
+ij
+j-th image, µ is the mean rating given by subject i, σ is the
+i i
+
+=== Page 4 ===
+4
+Image Quality Assessment
+IQA Score of Adjusted Image
+Cluster Skin Tone Label
+Bilinear
+Downsample
+etanetacnoC
+Image Quality Assessment & Category Labeling
+Raw Image I Adjusted Image I′
+Reconstruction
+Loss
+sRGB to 1D LUT CIELAB to 3D LUT
+CIELAB Transfom sRGB Transfom
+Quality-guided
+Enhanced Image 𝐼መ
+tnemecnahnE
+egamI
+𝐹
+Context
+Operations Intermediate Outputs Neural Network Modules
+Fig.4. Anoverviewoftheframeworkofourmethod.Theimagequalityassessmentandcategorylabelingmodulesareshownintheorangedottedbox.The
+imageenhancementmodulesareshowninthebluedottedbox.
+standarddeviation,andN isthetotalnumberofsubjects.The the image is reverted to the RGB color space to look up the
+distribution of the valid quality ratings is shown in Fig. 3. corresponding color in the RGB color space according to the
+fused 3D LUT to achieve enhancement. The reconstruction
+IV. QUALITY-GUIDEDIMAGEENHANCEMENTMETHOD
+loss is finally calculated between the enhanced image and the
+In this section, we illustrate the proposed quality-guided adjusted image.
+image enhancement method in detail. Fig. 4 demonstrates the
+B. Quality-guided Strategy
+overview of the proposed method for skin tone enhancement
+based on a learnable 3D LUT. The details for each module In this paper, we introduce a novel image enhancement
+are introduced as follows. strategythatreliesonqualityscoresasaguidingprinciple.The
+main idea is to utilize the raw image and the corresponding
+A. Overall Pipeline
+quality score of the adjusted image as the input for the
+TheupperpartintheorangedottedboxofFig.4represents enhancementnetwork,andsubsequentlyoptimizethenetwork
+the IQA and category labeling module, which generates the to make the enhanced output image as close as the adjusted
+relative skin tone quality rating to guide the enhancement image. The IQA module plays a role in providing relative
+procedure and produces the skin tone label to improve the quality scores. In this work, the quality rating was derived
+adaptabilityofthemodule.Thesetwovaluesareconcatenated from the subjective experiment in Section III. However, it can
+with the down-sampled raw image to serve as the input to the be substituted by any other IQA method capable of providing
+CNN network. The lower part in the blue dotted box of Fig. an accurate quality rating, as shown in Section V-D. By
+4 constitutes the image enhancement module which is built leveraging these quality rating data, the image enhancement
+basedonalightweightimageenhancement3DLUTmodel[9], module learns the distribution characteristics of images with
+[19]. Similarly, we employ a cascade of three 1D LUTs and variousqualityscores,therebyachievingquality-guidedimage
+one 3D LUT to construct the network. Specifically, the CNN enhancement and being able to adjust an image continuously.
+backbone receives the concatenated input image and guided It is worth mentioning that although we choose the 3D LUT-
+information, and outputs a feature vector containing rich con- related image enhancement method in our experiment, our
+textinformation[53],[54].Theimagecontextisusedtoguide proposed approach has the potential to be applied to other
+the generation of three 1D LUTs and a 3D LUT in an image- image enhancement algorithms with differentiable properties
+adaptivefashion[9],[19].Fortheadjustmentprocess,wefirst as discussed in Section V-D.
+convert the image from the sRGB color space to the CIELAB
+C. Skin Tone Label
+color space before performing the 1D LUT operations since
+the skin tone adjustment in our STIQAD is mainly performed When adjusting the skin tone of a portrait photograph,
+on the CIELAB space. Next, the three channels (L, A, and various original skin tones may exhibit distinct adjustment
+B) are independently operated by three 1D LUTs, resulting preference directions. The skin tone adjustment for facial
+in an initial adjustment of brightness and color. Subsequently, regions necessitates more stringent criteria compared to other
+
+=== Page 5 ===
+5
+80
+60
+40 20
+0
+4 5 6 7 8 9
+rebmun
+egamI
+1000
+800 736773
+600
+400 218 184 200 21 0 6 27 1 0
+0
+1 2 3 4 5 6 7 8 9 10
+#f6ede4 #f3e7db #f7ead0 #eadaba #d7bd96 #a07e56 #825c43 #604134 #3a312a #292420
+Monk01 Monk02 Monk03 Monk04 Monk05 Monk06 Monk07 Monk08 Monk09 Monk10
+Fig. 5. Skin tone image classification results based on Google monk skin
+tone.
+Fig.6. Skintonecentersgeneratedbyourproposedclustering-basedmethod.
+image adjustment requirements. Consequently, even if the
+existing 3D LUT model possesses image adaptability, it is
+challenging to directly learn these diverse enhancement di-
+rections. However, for images with similar skin tones, the
+directions of quality improvement or degradation are more
+alike. To address this issue, we use clustering methods to
+determine category centers which can be used to classify the
+collected images into several tone categories. During training
+orinference,wefirstdeterminethetonecategoryofanimage,
+and then concatenate the classification tone label to the image
+and the quality score as the input to the network. The weights
+of 1D LUTs and 3D LUTs are acquired through training on
+thecombinationoftheoriginalimages,qualityscoresandskin
+tone labels.
+Specifically, the generation of skin tone labels needs two
+steps,acenterdefinitionstepandalabelcalculationstep.The
+firststeprequirescalculatingasetofreliableclusteringcenters
+byusingalargenumberofimagescontainingthefacialregion
+with various skin tones. The second step involves assigning
+the existing images to the nearest center. In the first step,
+we first consider directly using the Monk Skin Tone Scale
+[55] provided by Google as the clustering center. We use a
+face parsing model to segment the facial region and calculate
+the average color value of each face from a dataset of 135
+faceswithvariousskintones.Then,weusetheL2distanceto
+classify each image based on its distance of the ten centers of
+the Google Monk Skin Tone Scale. The classification results
+are shown in Fig. 5. The figure shows that most of the 135
+images are distributed in categories 5-8, with a very small
+distributionincategories4and9,andnodistributionintherest
+of the categories. In fact, the 135 portrait photos we selected
+include a wide range of skin tone images. Considering that
+Google’scentersarebasedontheclassificationofhumanskin
+color in an ideal situation, while our main task is to process
+theskinofthehumanfaceinphotos,actualskintoneswillbe
+influenced by various lighting conditions during photography.
+Therefore, we propose to extract skin colors from photos and
+cluster them to obtain cluster centers discussed as follows.
+To obtain category centers that better fit the skin tones
+of faces from the photography, we select 1673 images from
+rebmun
+egamI
+500
+407 400 357378
+300 271
+200 152 182 119 100 47 26 27
+0
+1 2 3 4 5 6 7 8 9 10
+Google skin tone label
+rebmun
+egamI
+Cluster skin tone label
+Fig.7. SkintoneimageclassificationresultsontheHelendataset.
+the Lapa dataset [56], 334 clear face images from the Fivek
+dataset [11], and 1024 portraits collected by camera devices.
+The dataset contains a variety of skin tones with relatively
+uniform distribution, and all images are used face parsing
+method to leave the skin tone region for calculating the
+category centers. By using K-means clustering method in the
+perceptually uniform CIELab space on the above images, we
+obtain ten clustered category centers, as shown in Fig. 6. To
+verify the clustering performance of the obtained centers, we
+select another commonly used Helen dataset [57] to test the
+classification performance. The test results are shown in Fig.
+7. It can be observed that compared to Google’s skin tone
+centers, our proposed clustering method has a more scattered
+distribution on the Helen dataset. The Silhouette Coefficient
+obtainedbyusingourclusteredcenterforclassificationis0.18,
+while using Google skin tone as the classification center on
+this dataset is 0.13, which further manifests the effectiveness
+of our method.
+D. Image Enhancement Module
+Wemainlyadoptthelearnable3DLUTmethodastheimage
+enhancement module in this work, which mainly includes a
+CNN backbone part for global image context analysis and a
+learnable look up table part for image adjustment.
+CNN backbone for global image context analysis. A
+lightweight CNN network is adopted as the backbone to
+receive 5-layer image information including 3 layers for the
+down-sampledimage,alayerforthecategorylabelandalayer
+for the quality score. The score and label are replicated to
+match the dimensions of the down-scaled image. The CNN
+backbone contains 5 convolutional layers with instance Norm
+between them. The output context feature vector F is then
+fed into two multi layer perceptron (MLP) networks for LUT
+generation.
+Learnable lookup table. 3D LUT is utilized for the com-
+prehensive pixel mapping of an image. A 3D LUT based on
+the RGB space aims to minimize the RGB distance between
+the original image and the adjusted image. However, due
+to the poor perceptual uniformity of the RGB color space
+and the adjustment of the images in our STIQAD is mainly
+conducted based on the LAB space, we propose to use
+three 1D LUTs before the 3D LUT to pre-process the three
+CIELABchannelsindividually[19].CIELABisacolorspace
+with a certain level of perceptual uniformity introduced by
+the International Commission on Illumination (CIE) in 1976
+[58], which represents brightness information, red-green, and
+yellow-blue components with three axes, L, a, and b. Xu et
+al. [59] demonstrated the perceptual consistency advantage of
+CIELAB compared to RGB. By employing three 1D LUTs
+for the CIELAB channels, the brightness, chroma, and hue of
+
+=== Page 6 ===
+6
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+lebal
+htiW
+lebal
+oN
+lebal
+htiW
+lebal
+oN
+Worse Better
+Fig.8. Quality-guidedimageenhancementonportraitphotoswithdarkerskintones.Abovetheimagesaretheguidingqualityscores,rangingfrom-1to1.
+“Withlabel”:theresultsofthemodelwithskintonelabelmodule.“Nolabel”:theresultsofthemodelwithoutskintonelabelmodule.
+the image can be pre-adjusted to more closely resemble the subjectivevisualeffectsofenhancedimagesguidedbyvarious
+target image’s state. scores. All quality ratings are normalized to [-1, 1] before
+With the acquired context feature vector F, the 1D LUT being concatenated to the image.
+transform performed on the image I can be formulated as: We follow the hyper-parameter settings of Zeng et al. [9],
+{Tl ,Ta ,Tb }=g (F), (3) utilizing the standard Adam optimizer with the mini-batch
+1D 1D 1D 1D
+size of 1. All models are trained for 400 epochs with a fixed
+whereT 1 l D ,T 1 a D ,T 1 b D denotestheobtainedthree1DLUTsfor learning rate of 1e−4 on an NVIDIA Tesla 2080ti GPU.
+L, A, B channels, respectively, g is the 1D LUT generator
+1D 2) Experimental Results and Analysis: Fig. 8 and Fig. 9
+module that takes the feature vector F as input. The 3D LUT
+demonstrates the adjusted images guided by various quality
+transform can be formulated as:
+scores. The input guiding score can vary continuously from
+T 3D =g 3D (F), (4) -1.0 to 1.0, and we display the visualization results with the
+where T denotes the obtained 3D LUT, g is the 3D LUT guiding score of -1.0, -0.67, -0.33, 0.0, 0.33, 0.67 and 1.0. It
+3D 3D
+generatormodulethattakesthefeaturevectorF asinput.Then canbeobservedthatwiththehelpofourproposedframework,
+the image enhancement process can be formulated as: we can enhance images continuously and controllably based
+on various quality scores. Our experimental results also show
+Iˆ=T (LAB2RGB(T (RGB2LAB(I)))). (5)
+3D 1D thattheproposedmodelcanadaptivelyidentifytheadjustment
+The overall loss function can be formulated as: directionsforportraitphotoswithdifferentoriginalskintones.
+L=λ L +λ L +λ L , (6) More visualization results can be found in the supplementary
+1 r 2 s 3 m
+materials.
+where λ 1 , λ 2 , λ 3 are hyperparameters to balance the loss We further conduct additional experiments to evaluate the
+items, which are set to 1, 1×10−4, 10, respectively. effectiveness of our proposed framework by comparing with
+two state-of-the-art image enhancement methods including
+V. EXPERIMENTALVALIDATION
+Image-Adaptive-3DLUT [9] and Seplut [19]. Since these ex-
+A. Enhancement for Skin Tone
+istingmodels[9],[18],[19]lacktheabilityofperformingcon-
+1) Experimental Data and Setup: We first conduct a trollableandcontinuousimageenhancement,wemakesingle-
+quality-guided experiment on STIQAD for facial skin tone level comparisons across the best results of using Image-
+adjustment.FollowingtheprocedureoutlinedinSectionIII-C, Adaptive-3DLUT, Seplut and our framework. It should be
+we acquire a total of 1105 pairs of raw images and adjusted noted that these existing models can only learn the one-to-
+images with the corresponding quality ratings. Specifically, oneimagemapping,thuseachrawimagecanonlycorrespond
+we first treat the 85 original images as both input images to one adjusted image. Therefore, to obtain the best images
+andadjustedimages,andrandomlyassignqualityratingswith from Seplut and Image-Adaptive-3DLUT for fair comparison,
+absolute values within 0.1. This approach assists our output we first pick up the image with the highest MOS from the
+in closely approximating the raw image when the guidance adjusted images in our STIQAD, then regard these images as
+score is 0. We divide the 1190 pairs of images into 1105 the ground truths to train these existing image enhancement
+pairs for training and 85 pairs for testing. Additionally, we models. All 85 pairs of images from STIQAD are used for
+select 50 new test images to further extensively examine the training and 20 images which are previously unseen during
+
+=== Page 7 ===
+7
+lebal
+htiW
+lebal
+oN
+lebal
+htiW
+lebal
+oN
+Worse Better
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+Fig.9. Quality-guidedimageenhancementonportraitphotoswithlighterskintones.Abovetheimagesaretheguidingqualityscores,rangingfrom-1to1.
+“Withlabel”:theresultsofthemodelwithskintonelabelmodule.“Nolabel”:theresultsofthemodelwithoutskintonelabelmodule.
+Raw images
+Best images
+of our method
+Best images
+of Seplut
+Best images
+of Image-
+Adaptive-3DLUT
+Fig.10. Bestimagesobtainedfromourmethod,SeplutandImage-Adaptive-3DLUT
+thetrainingstagesareutilizedfortesting.Forcomparison,the similar perceptual quality. A total of 15 subjects are recruited
+bestimagesinourframeworkareobtainedbysettingtheinput to give their opinions. According to our survey results shown
+quality score to 1. The experimental results demonstrated in in Table I, when comparing our proposed method to Image-
+Fig. 10 qualitatively show that our proposed method achieves Adaptive-3DLUT,amajorityofopinions(58.7%)indicatethat
+better enhanced results in visualization compared to Image- our proposed method generates better enhancement results.
+Adaptive-3DLUT and Seplut. To quantitatively evaluate the In contrast, only 13.0% of opinions prefer Image-Adaptive-
+effectiveness of our method, we conduct a subjective experi- 3DLUT in terms of image quality. 28.3% of the opinions
+ment to compare the results generated by our method and the indicate that the subjective quality is perceived similar. For
+other two methods [9], [19], respectively. Specifically, during the comparison with Seplut, 48.4% of opinions prefer our
+thesubjectiveexperiment,subjectsareshownwithtwoimages, proposed method, while 20.8% prefer Seplut.
+one of which is the best image generated by our proposed
+B. Enhancement for Natural Images
+methodandtheotheristhebestimagegeneratedbyanexisting
+Asaforementioned,wehaveconductedastudyfocusingon
+LUT method ( [9] or [19]). Subjects are asked to evaluate the
+facialskintoneadjustment,whichverifiestheeffectivenessof
+subjective perceptual quality of the two images and choose
+ourmethodinadjustingcolor.Inthissection,wefurthercarry
+the better image or choose that the two images have the
+out a natural image enhancement experiment based on our
+
+=== Page 8 ===
+8
+Worse Better
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+Fig.11. Quality-guidedimageenhancementonnaturalimages.Abovetheimagesaretheguidingqualityscores,rangingfrom-1to1.
+sTUL
+D1
+htiW
+sTUL
+D1
+tuohtiW
+sTUL
+D1
+htiW
+sTUL
+D1
+tuohtiW
+Worse Better
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+Fig.12. Comparisonsbetweenusing1DLUTsandnotusing1DLUTs.
+TABLEI natural image adjustments, we no longer restrict the consis-
+EVALUATIONRESULTSOFCOMPARINGTHEBESTENHANCEDIMAGES tency of brightness information but modify the three values
+GENERATEDBYOURMETHODANDTHEOTHERTWOMETHODS.
+of the CIELAB color space. In natural image enhancement,
+Options OurMethod Image-Adaptive-3DLUT SimilarQuality we only use quality labels and remove the skin tone label
+Percentage(%) 58.7 13.0 28.3 part. Unlike the enhancement for skin tone, the enhancement
+Options OurMethod Seplut SimilarQuality for natural images tends to be an overall adjustment of the
+Percentage(%) 48.4 20.8 30.8 distribution. Therefore it is not easy to distinguish different
+adjustment tendencies in natural images. If it is possible to
+proposed quality-guided enhancement method to demonstrate separate the different adjustment tendencies, we can also add
+that our method can be applied not only to facial image labels to help improve adaptability.
+enhancement, but also to natural image enhancement, and our To validate that our method can achieve individual-specific
+method can perform person-specific enhancement based on a enhancement rather than relying on multiple participants to
+small number of images. The specific experimental steps are obtain more reliable and stable scores, we only collect indi-
+described below. vidual quality score data. All settings remain the same as in
+1) Experimental Data and Setup: We choose the first 10 the skin tone test. The subject observes the original image
+images from the FiveK dataset [11] for the training process. and the adjusted natural image, assigning a rating between
+Similar to the data adjustment method used for portraits, we -2.5 and 2.5 to the adjusted image. Finally, the single score
+also randomly adjust the ten natural images and employ the result obtained is normalized from the range of [-2.5, 2.5] to
+samescreeningmethod.Eachimagegenerates13adjustments, [-1, 1], without calculating the MOS.
+which include various levels of subjectively perceived im- 2) Network Framework: Compared to the skin tone adjust-
+provements and degradations. The first 10 images from the ment experiment, the natural image experiment reduces the
+FiveK dataset and their corresponding adjusted images are inputoftheskintonelabel.Thenetworkdirectlyconcatenates
+only used for training. We use the 11-th to 35-th images for the three color channels of the raw image and the quality
+testing. All testing images are not seen during the training score of the adjusted image into four channels, which are
+stage in our experiments. It is worth noting that, in the skin then fed into the model. After applying three separate 1D
+toneadjustmentexperiment,weaimtoeliminatetheinfluence LUT operations in the CIELAB color space and the 3D LUT
+of brightness information on subjective quality perception, so operations to the raw image, the loss between the adjusted
+wemaintainconsistencyinimagebrightness.However,forthe image and the enhanced image is calculated. The remaining
+
+=== Page 9 ===
+9
+Worse Better
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+(a)
+(b)
+(c)
+(d)
+Fig.13. Comparisonsbetweendifferentnormalizationstrategies.(a)Scoresarenormalizedtotherangeof-1to1,labelskeeptheinitialrangeof1to10.
+(b)Scoresarenormalizedtotherangeof0to1,labelskeeptheinitialrangeof1to10.(c)Scoresarenormalizedtotherangeof-5to5,labelskeepthe
+initialrangeof1to10.(d)Scoresarenormalizedtotherangeof-1to1,labelsarenormalizedtotherangeof0to1.Thenumbersabovetheimagesare
+theguidingqualityscores,rangingfrom-1to1.
+reduction in discrimination with various quality scores. More-
+over, without skin tone labels, the adjustment directions of
+Raw images
+someimagesmaybewrong.Consequently,includingskintone
+labelsinourframeworkforskintoneenhancementisessential.
+More ablation results can be found in the supplementary
+Results of the
+model without materials.
+the quality-
+guided module 2) The Use of 1D LUTs: We also study the impact of the
+use of 1D LUTs. As demonstrated in Fig. 12, applying 1D
+Results of the
+model with the LUTs to the L, A and B channels in the CIELAB colorspace
+quality-guided
+module (guiding can improve the color and brightness distinguishing degree.
+score = 1)
+3) TheuseofIQAscore: Wefurtherconductanexperiment
+Fig.14. Comparisonsbetweentheresultsofthemodelwithorwithoutthe
+without the IQA score module on our database. The results
+quality-guidedmodule.
+showninFig.14demonstratethatthemodelcannotworkwith-
+network structure and implementation details are consistent
+outtheIQAscoremoduleonourdatabase,sinceourdatabase
+with those described in Section IV-D.
+contains different adjusted images for one raw image, which
+3) ExperimentalResultsandAnalysis: Theoutcomesofthe
+is beyond the capability of the basic 3D LUT method. And it
+quality-guided enhancement for natural images are presented
+should be noted that without the IQA score, our framework
+in Fig. 11. The results demonstrate that even with a single
+cannot achieve controllable and continuous enhancement.
+individualratingandalimitednumberofadjustedimages,our
+4) Normalization of Scores and Labels: In this section, we
+methodcanstillachieveimageenhancementguidedbyscores.
+further explore the effect of various normalization strategies
+Thisalsoimpliesthatinpracticalapplicationscenarios,wecan
+of scores and labels for the final performance. Generally, we
+obtain quality ratings from the users by presenting them with
+normalize the MOSs to the range of [-1, 1] and the skin
+paired images and enhance images according to their pref-
+tone labels to 10 integers in the range of [1, 10]. Here, we
+erences, which demonstrates the personalized enhancement
+explore three variants, which includes normalizing the scores
+ability of our proposed framework. More visualization results
+to the range of [0, 1] and [-5, 5], and normalizing the skin
+are shown in the supplementary materials.
+tone labels to [0, 1], respectively. The results are illustrated in
+Fig. 13. It qualitatively manifests that the alterations of score
+C. Ablation Experiment
+normalization do not significantly affect the model training.
+1) The Use of Skin Tone Label: In order to assess the However, compressing the skin tone label range to 0-1 results
+impact of skin tone labels on the experimental results, we inadecreaseinthedifferentiationbetweentheadjustedimages
+conductanexperimentwithouttheskintonelabelandcompare across various quality grades.
+the outcomes. As PSNR cannot serve as a criterion for
+subjective perception, we only present the enhanced image D. Generalization Capability of the Framework
+for qualitatively comparison in this paper as demonstrated in As aforementioned, we use the subjective IQA scores to
+Fig. 8 and Fig. 9. When the skin tone label is not included, controltheenhancementprocessofthe3DLUTenhancement
+the enhancement results of the model exhibit a significant model. However, as mentioned in Section IV-B, both the IQA
+
+=== Page 10 ===
+10
+SOM
+SPIPL
+TENU
+SOM
+SPIPL
+TENU
+Worse Better
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+Fig. 15. “MOS”: image enhancement guided by subjective MOS, enhanced by 3D LUT-related method. “LPIPS”: image enhancement guided by LPIPS
+value,enhancedby3DLUT-relatedmethod.“UNET”:imageenhancementguidedbysubjectiveMOS,enhancedbyUNet.
+Raw Image I Adjusted Image I′ Enhanced Image    IQA scores, utilizing objective scores can greatly improve
+the generalization ability of our method. It should be noted
+MSE that most of the existing full-reference (FR) image quality
+Loss
+assessment (IQA) models are difference/similarity evaluation
+metrics [60], [62], [63], thus lacking the ability to determine
+the perceived quality of an image is better or worse compared
+Skin Tone Label IQA Score of
+of Raw Image I Adjusted Image I′ to another image. It is hard to directly use these FR-IQA
+                    methods in our framework since they cannot determine the
+Concatenate changing direction (better/worse). Therefore, to use LPIPS
+to guide image enhancement in our work, we train a simple
+                 
+       classifier based on the VGG network to predict whether the
+adjusted image results in better or worse in terms of the
+perceptual quality compared to the raw image.
+Briefly, we input raw and adjusted portrait image pairs into
+the VGG net and output binary results (better/worse). If the
+classifier determined that the perceptual quality is worse, we
+Operations Intermediate Outputs Copy and Concatenate
+Conv,Relu Up-conv and Conv, Relu MaxPooland Conv, Relu multiplytheLPIPSvalueofthetwoimagesby-1.Conversely,
+Fig.16. AnoverviewoftheframeworkusingUNet. ifthequalityisbetter,wemultiplytheLPIPSvalueby1.Then
+moduleandtheimageenhancementmodulecanbesubstituted we guide the image enhancement training process by these
+by other method. To further validate that the proposed frame- LPIPS scores with better or worse labels.
+work has generalization abilities on other guided methods Fig. 15 demonstrates the comparison results of using MOS
+or other enhancement methods, we conduct two additional and LPIPS scores for quality guidance, respectively. The
+experiments, which include using LPIPS [60] as the IQA experimental results show that LPIPS can also successfully
+part of the framework and using UNet [61] as the image guide the image adjustment continuously. However, it is de-
+enhancement part. served to be noted that the enhancement results of the model
+1) IQA Module Substitution: We first apply LPIPS [60] trained using LPIPS are not as satisfactory as the model
+as the IQA module of the framework to prove that the trained using subjective MOS. Specifically, as the input score
+quality rating can be replaced by other IQA method. Since increased, a subset of the face images exhibit a gradually
+objectiveIQAscoresaremoreeasilyavailablethansubjective darkerorangecolor,whichdonotalignwiththepreferencesof
+
+=== Page 11 ===
+11
+Worse Better
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+General model
+(200 epochs)
+Fine-tuned
+(1 epoch)
+Fine-tuned
+(3 epochs)
+Fine-tuned
+(8 epochs)
+Specific model
+(10 epochs)
+Specific model
+(200 epochs)
+Fig.17. Comparisonsbetweendifferentmodels.“Generalmodel”indicatesthemodeltrainedwiththeMOSswithoutonespecificuser’sratings.“Specific
+model”representsthemodeltrainedusingthescoresofonespecificuser.“Fine-tuned”meansthemodelfine-tunedfromthegeneralmodelusingthescores
+ofthespecificuser.
+mostindividuals.Moreover,thecontinuousadjustmentguided of scores (specific opinion scores & mean opinion scores) to
+by LPIPS is uneven compared to MOS-guided. The rate of train two models separately for 200 epochs, the results of
+change guided by LPIPS is non-uniform. This suggests that which are shown in the first and last rows of Fig. 17. To
+better IQA models for portrait photography are needed. We validate the superiority of our pre-trained general model, we
+will study this problem in our future work. fine-tune the trained general model using the specific opinion
+2) Image Enhancement Module Substitution: We also scores of the single user. The results show that fine-tuning
+demonstrate that the proposed method has the potential to be the model initialized from the pre-trained general model with
+applied to other image enhancement algorithms. In this ex- only 10 epochs can achieve the effect of the model trained
+periment, we conduct the quality-guided image enhancement from scratch with about 200 epochs, which also demonstrates
+experimentbasedonUNetinsteadof3DLUT-relatedmethod. that our proposed method is adaptable.
+Fig. 16 shows the overview of the proposed framework for
+F. Experiment with Multiple Enhancement Rounds
+skin tone enhancement based on UNet. The skin tone label
+Our proposed framework can adjust images continuously
+and the IQA score are concatenated with the deepest feature
+and controllably with given quality scores, however, in some
+mapofUNet.ThentheMSElossbetweentheadjustedimage
+cases, we may want to further enhance the images beyond
+and the enhanced image is calculated. We keep the training
+the score range. In this experiment, we further investigate the
+and testing data as the same with that in Section V-A1. Some
+abilitiesoftheproposedframeworkoncontinuouslyenhancing
+visualization results are presented in Fig. 15. The effect of
+animagebasedontheadjustedimagewiththehighestquality
+using UNet as the backbone is not as obvious as using 3D
+score. we first set the input quality score to 1 to generate the
+LUT, however, the continuous trend of image quality can still
+highest score-enhanced images, then use these images as the
+be clearly observed. More visualization results to demonstrate
+initialimagesandconductthesecond-roundexperimentbased
+the generalization capability of our framework are shown in
+on the proposed framework. The results are presented in Fig.
+the supplementary materials.
+18.
+E. Fine-tuning the General Model with Specific Opinions
+FortheimagesinthefirsttworowsofFig.18,theenhance-
+We conduct an experiment to fine-tune the general model ment trend for the second round is largely consistent with the
+with the opinions of a specific user. We first randomly select first round, but the images can be further enhanced slightly.
+the scores of a single individual from the collective set of In contrast, for the images in the last two rows of Fig. 18.
+scoresobtainedinoursubjectiveexperiment.Thesescoresare In the first round, the original portrait was overly yellow and
+chosen as the specific opinion scores of the user. The scores this situation is mitigated following enhancement. The second
+of all other participants are calculated as mean opinion scores roundofenhancementsfurtheradjustedthecoloration,making
+(MOS) to act as general scores. Then we use these two kinds the subject appear more ruddy. The trend in the second round
+
+=== Page 12 ===
+12
+Round 1
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+Round 2
+-1.0 -0.67 -0.33 1.0 image 0.0 0.33 0.67 1.0
+Round 1
+-1.0 -0.67 -0.33 Raw image 0.0 0.33 0.67 1.0
+Round 2
+-1.0 -0.67 -0.33 1.0 image 0.0 0.33 0.67 1.0
+Fig. 18. Sequential dual-round quality-guided image enhancement. The images to be enhanced in the second round are from the images with the highest
+scoreinthefirstround.
+of enhancement diverges from the first round and the second- different epochs respond differently to the scores outside the
+round enhancement can further correct the slightly over- nor range, even though their performance within this range is
+enhancement in the first round. This experiment demonstrates quite similar. Specifically, we apply a score range of [-3, 3]
+that second-round enhancement can further slightly enhance to models that have been trained with scores normalized from
+the images or correct over-enhancement. -1 to 1. We observe that, in some models, images with scores
+below -1 become significantly worse, while those with scores
+VI. CONCLUSION,DISCUSSION&FUTUREWORK
+In this paper, we propose a novel quality-guided image above1remainsimilarto1.However,someothermodelsmay
+enhancement framework that enables the model to associate exhibitaninversetrendwheretheimprovementsareamplified,
+image features with their perceptual qualities and adjust im- and the degradation remains relatively unchanged. Finally, it
+ages continuously according to quality scores. Initially, to shouldbenotedthatthe“quality”inthisworkismorerelated
+address the lack of a corresponding image retouching quality to aesthetic quality rather than signal fidelity. Each adjusted
+assessment database, a Skin Tone Image Quality Assessment image in our database is assigned with a quality score. This
+Database (STIQAD) is established. We achieve continuous score essentially serves as a label that reflects the perceived
+and controllable quality-guided image enhancement on the mean quality of the generated image according to the average
+STIQADbyapplyingtheproposedframeworkonthe3DLUT aesthetic of most people. As the quality score is inherently
+method and experimental results also demonstrate that our subjective and can vary significantly from person to person,
+method achieves better results compared to Image-Adaptive- our quality-guided enhancement results may not universally
+3DLUT and Seplut. Moreover, an experiment on 10 natural alignwitheveryperson’sperception.However,asdiscussedin
+raw images corroborates the effectiveness of our model in SectionV-E,ourpretrainedqualityguidedimageenhancement
+situations with fewer subjects and fewer instances, and also model can be easily trained to adapt to specific opinions.
+Our future work will extend the quality-guided framework
+demonstrates that our method is not limited to portrait en-
+to cover a broader range of applications. We will explore
+hancement.Extensiveadditionalexperimentsalsodemonstrate
+the effective objective aesthetic image quality assessment
+the generalization and adaptation ability of our method.
+algorithms for adjusted images and apply the corresponding
+The proposed framework can effectively adjust an image
+evaluation methods to our quality-guided image enhancement
+with given quality scores, however, some items should be
+framework.
+noted and discussed as follows. First of all, the selection of
+REFERENCES
+the images in our STIQAD is careful. It should be noted that
+[1] J.-H.Kim,W.-D.Jang,J.-Y.Sim,andC.-S.Kim,“Optimizedcontrast
+the adjusted images with higher qualities may be in some
+enhancementforreal-timeimageandvideodehazing,”JournalofVisual
+specificdirectionsrelativetotherawimage,whiletheadjusted CommunicationandImageRepresentation,vol.24,no.3,pp.410–425,
+images with lower qualities may be diverse. Choosing the 2013.
+[2] J. Lim, M. Heo, C. Lee, and C.-S. Kim, “Contrast enhancement of
+adjusted images with higher qualities to cover a continuous
+noisylow-lightimagesbasedonstructure-texture-noisedecomposition,”
+range and avoid over-adjusted images can benefit the model Journal of Visual Communication and Image Representation, vol. 45,
+tolearncontinuouspositivetrends.Moreover,wealsoconsider pp.107–121,2017.
+[3] H. Duan, W. Shen, X. Min, D. Tu, L. Teng, J. Wang, and
+the effects of inputting quality scores outside the normalized
+G. Zhai, “Masked autoencoders as image processors,” arXiv preprint
+range during the test process. We notice that the models at arXiv:2303.17316,2023.
+
+=== Page 13 ===
+13
+[4] X.Wang,J.Xiong,andW.Lin,“Visualinteractionperceptualnetwork [25] X.Min,H.Duan,W.Sun,Y.Zhu,andG.Zhai,“Perceptualvideoquality
+forblindimagequalityassessment,”IEEETransactionsonMultimedia assessment:Asurvey,”arXivpreprintarXiv:2402.03413,2024.
+(TMM),2023. [26] H.Duan,X.Min,Y.Zhu,G.Zhai,X.Yang,andP.LeCallet,“Confusing
+[5] H. C. Karaimer and M. S. Brown, “A software platform for manipu- imagequalityassessment:Towardbetteraugmentedrealityexperience,”
+lating the camera imaging pipeline,” in Proceedings of the European IEEETransactionsonImageProcessing(TIP),vol.31,pp.7206–7221,
+ConferenceonComputerVision(ECCV),2016,pp.429–444. 2022.
+[6] J.Liang,H.Zeng,M.Cui,X.Xie,andL.Zhang,“Ppr10k:Alarge-scale [27] S.J.Kim,H.T.Lin,Z.Lu,S.Su¨sstrunk,S.Lin,andM.S.Brown,“A
+portrait photo retouching dataset with human-region mask and group- newin-cameraimagingmodelforcolorcomputervisionanditsapplica-
+levelconsistency,”inProceedingsoftheIEEEConferenceonComputer tion,”IEEETransactionsonPatternAnalysisandMachineIntelligence
+VisionandPatternRecognition(CVPR),2021,pp.653–661. (TPAMI),vol.34,no.12,pp.2289–2302,2012.
+[7] H. Duan, X. Min, W. Shen, and G. Zhai, “A unified two-stage model [28] J. Van De Weijer, T. Gevers, and A. Gijsenij, “Edge-based color
+for separating superimposed images,” in Proceedings of the IEEE constancy,”IEEETransactionsonimageprocessing(TIP),vol.16,no.9,
+International Conference on Acoustics, Speech and Signal Processing pp.2207–2214,2007.
+(ICASSP). IEEE,2022,pp.2065–2069. [29] E.Liu,S.Li,andS.Liu,“Colorenhancementusingglobalparameters
+[8] H.Duan,W.Shen,X.Min,Y.Tian,J.-H.Jung,X.Yang,andG.Zhai, andlocalfeatureslearning,”inProceedingsoftheAsianConferenceon
+“Develop then rival: A human vision-inspired framework for superim- ComputerVision,2020.
+posedimagedecomposition,”IEEETransactionsonMultimedia(TMM), [30] T.Wang,Y.Li,J.Peng,Y.Ma,X.Wang,F.Song,andY.Yan,“Real-
+2022. time image enhancer via learnable spatial-aware 3d lookup tables,” in
+[9] H.Zeng,J.Cai,L.Li,Z.Cao,andL.Zhang,“Learningimage-adaptive Proceedings of the IEEE/CVF International Conference on Computer
+3d lookup tables for high performance photo enhancement in real- Vision(ICCV),2021,pp.2471–2480.
+time,”IEEETransactionsonPatternAnalysisandMachineIntelligence [31] H.Duan,X.Min,W.Sun,Y.Zhu,X.-P.Zhang,andG.Zhai,“Attentive
+(TPAMI),vol.44,no.4,pp.2058–2073,2020. deep image quality assessment for omnidirectional stitching,” IEEE
+[10] H.-U. Kim, Y. J. Koh, and C.-S. Kim, “Pienet: Personalized image JournalofSelectedTopicsinSignalProcessing,2023.
+enhancementnetwork,”inProceedingsoftheEuropeanConferenceon [32] H. Duan, X. Zhu, Y. Zhu, X. Min, and G. Zhai, “A quick review
+ComputerVision(ECCV),2020,pp.374–390. of human perception in immersive media,” IEEE Open Journal on
+[11] V. Bychkovsky, S. Paris, E. Chan, and F. Durand, “Learning photo- ImmersiveDisplays,2024.
+graphic global tonal adjustment with a database of input/output image [33] X. Zhu, H. Duan, Y. Cao, Y. Zhu, Y. Zhu, J. Liu, L. Chen, X. Min,
+pairs,”inProceedingsoftheIEEEConferenceonComputerVisionand and G. Zhai, “Perceptual quality assessment of omnidirectional audio-
+PatternRecognition(CVPR),2011,pp.97–104. visualsignals,”inProceedingsoftheCAAIInternationalConferenceon
+[12] J.Yan,S.Lin,S.BingKang,andX.Tang,“Alearning-to-rankapproach ArtificialIntelligence(CICAI),2023.
+forimagecolorenhancement,”inProceedingsoftheIEEEConference [34] H.Duan,G.Zhai,X.Min,Y.Zhu,Y.Fang,andX.Yang,“Perceptual
+onComputerVisionandPatternRecognition(CVPR),2014,pp.87–94. quality assessment of omnidirectional images,” in Proceedings of the
+[13] M.Gharbi,J.Chen,J.T.Barron,S.W.Hasinoff,andF.Durand,“Deep IEEEinternationalsymposiumoncircuitsandsystems(ISCAS). IEEE,
+bilaterallearningforreal-timeimageenhancement,”ACMTransactions 2018,pp.1–5.
+onGraphics(TOG),vol.36,no.4,pp.1–12,2017. [35] Z.Chen,T.Jiang,andY.Tian,“Qualityassessmentforcomparingimage
+[14] Z. Yan, H. Zhang, B. Wang, S. Paris, and Y. Yu, “Automatic photo enhancement algorithms,” in Proceedings of the IEEE Conference on
+adjustmentusingdeepneuralnetworks,”ACMTransactionsonGraphics Computer Vision and Pattern Recognition (CVPR), 2014, pp. 3003–
+(TOG),vol.35,no.2,pp.1–15,2016. 3010.
+[15] Y.-S. Chen, Y.-C. Wang, M.-H. Kao, and Y.-Y. Chuang, “Deep photo [36] D. Tu, X. Min, H. Duan, G. Guo, G. Zhai, and W. Shen, “End-to-end
+enhancer:Unpairedlearningforimageenhancementfromphotographs human-gaze-targetdetectionwithtransformers,”ininProceedingsofthe
+withgans,”inProceedingsoftheIEEEConferenceonComputerVision IEEEConferenceonComputerVisionandPatternRecognition(CVPR).
+andPatternRecognition(CVPR),2018,pp.6306–6314. IEEE,2022,pp.2192–2200.
+[16] J.Park,J.-Y.Lee,D.Yoo,andI.S.Kweon,“Distort-and-recover:Color [37] H. Duan, W. Shen, X. Min, D. Tu, J. Li, and G. Zhai, “Saliency in
+enhancementusingdeepreinforcementlearning,”inProceedingsofthe augmentedreality,”inProceedingsoftheACMInternationalConference
+IEEEConferenceonComputerVisionandPatternRecognition(CVPR), onMultimedia(ACMMM),2022.
+2018,pp.5928–5936. [38] D.Tu,X.Min,H.Duan,G.Guo,G.Zhai,andW.Shen,“Iwin:Human-
+[17] L.Ma,R.Liu,Y.Wang,X.Fan,andZ.Luo,“Low-lightimageenhance- object interaction detection via transformer with irregular windows,”
+ment via self-reinforced retinex projection model,” IEEE Transactions in in Proceedings of the European Conference on Computer Vision
+onMultimedia(TMM),2022. (ECCV). Springer,2022,pp.87–103.
+[18] C.Yang,M.Jin,X.Jia,Y.Xu,andY.Chen,“Adaint:learningadaptive [39] Y. Zhou, Y. Sun, L. Li, K. Gu, and Y. Fang, “Omnidirectional image
+intervals for 3d lookup tables on real-time image enhancement,” in quality assessment by distortion discrimination assisted multi-stream
+Proceedings of the IEEE Conference on Computer Vision and Pattern network,” IEEE Transactions on Circuits and Systems for Video Tech-
+Recognition(CVPR),2022,pp.17522–17531. nology(TCSCT),vol.32,no.4,pp.1767–1777,2021.
+[19] C.Yang,M.Jin,Y.Xu,R.Zhang,Y.Chen,andH.Liu,“Seplut:Separa- [40] J.Wang,H.Duan,J.Liu,S.Chen,X.Min,andG.Zhai,“Aigciqa2023:
+bleimage-adaptivelookuptablesforreal-timeimageenhancement,”in Alarge-scaleimagequalityassessmentdatabaseforaigeneratedimages:
+ProceedingsoftheEuropeanConferenceonComputerVision(ECCV). fromtheperspectivesofquality,authenticityandcorrespondence,”arXiv
+Springer,2022,pp.201–217. preprintarXiv:2307.00211,2023.
+[20] G.Zhai,W.Sun,X.Min,andJ.Zhou,“Perceptualqualityassessment [41] Y. Zhu, Y. Li, W. Sun, X. Min, G. Zhai, and X. Yang, “Blind image
+of low-light image enhancement,” ACM Transactions on Multimedia quality assessment via cross-view consistency,” IEEE Transactions on
+Computing,Communications,andApplications(TOMM),vol.17,no.4, Multimedia(TMM),2022.
+pp.1–24,2021. [42] P.Cao,Z.Wang,andK.Ma,“Debiasedsubjectiveassessmentofreal-
+[21] X. Min, G. Zhai, K. Gu, X. Yang, and X. Guan, “Objective quality worldimageenhancement,”inProceedingsoftheIEEEConferenceon
+evaluationofdehazedimages,”IEEETransactionsonIntelligentTrans- ComputerVisionandPatternRecognition(CVPR),2021,pp.711–721.
+portationSystems(TITS),vol.20,no.8,pp.2879–2892,2018. [43] J.Wang,H.Duan,G.Zhai,andX.Min,“Understandingandevaluating
+[22] X.Min,G.Zhai,K.Gu,Y.Zhu,J.Zhou,G.Guo,X.Yang,X.Guan, human preferences for ai generated images with instruction tuning,”
+and W. Zhang, “Quality evaluation of image dehazing methods using arXivpreprintarXiv:2405.07346,2024.
+synthetic hazy images,” IEEE Transactions on Multimedia (TMM), [44] L. Yang, H. Duan, L. Teng, Y. Zhu, X. Liu, M. Hu, X. Min, G. Zhai,
+vol.21,no.9,pp.2319–2333,2019. and P. L. Callet, “Aigcoiqa2024: Perceptual quality assessment of ai
+[23] K.Gu,D.Tao,J.-F.Qiao,andW.Lin,“Learningano-referencequality generated omnidirectional images,” arXiv preprint arXiv:2404.01024,
+assessmentmodelofenhancedimageswithbigdata,”IEEETransactions 2024.
+onNeuralNetworksandLearningSystems(TNNLS),vol.29,no.4,pp. [45] Q. Zheng, J. Deng, Z. Zhu, Y. Li, and S. Zafeiriou, “Decoupled
+1301–1313,2017. multi-task learning with cyclical self-regulation for face parsing,” in
+[24] C.T.Vu,T.D.Phan,P.S.Banga,andD.M.Chandler,“Onthequality Proceedings of the IEEE Conference on Computer Vision and Pattern
+assessmentofenhancedimages:Adatabase,analysis,andstrategiesfor Recognition(CVPR),2022,pp.4156–4165.
+augmenting existing methods,” in Proceedings of the IEEE Southwest [46] H. Duan, X. Min, Y. Fang, L. Fan, X. Yang, and G. Zhai, “Visual
+SymposiumonImageAnalysisandInterpretation,2012,pp.181–184. attentionanalysisandpredictiononhumanfacesforchildrenwithautism
+
+=== Page 14 ===
+14
+spectrumdisorder,”ACMTransactionsonMultimediaComputing,Com- Huiyu Duan received the B.E. degree from the
+munications,andApplications(TOMM),vol.15,no.3s,pp.1–23,2019. UniversityofElectronicScienceandTechnologyof
+[47] H.Duan,G.Zhai,X.Min,Z.Che,Y.Fang,X.Yang,J.Gutie´rrez,and China, Chengdu, China, in 2017. He is currently
+P.L.Callet,“Adatasetofeyemovementsforthechildrenwithautism pursuing the Ph.D. degree with the Department of
+spectrum disorder,” in Proceedings of the ACM Multimedia Systems Electronic Engineering, Shanghai Jiao Tong Uni-
+Conference,2019,pp.255–260. versity, Shanghai, China. From Sept. 2019 to Sept.
+[48] Y. Zhou, L. Li, S. Wang, J. Wu, Y. Fang, and X. Gao, “No-reference 2020,hewasavisitingPh.D.studentattheSchepens
+quality assessment for view synthesis using dog-based edge statistics Eye Research Institute, Harvard Medical School,
+andtexturenaturalness,”IEEETransactionsonImageProcessing(TIP), Boston, USA. He received the Best Paper Award
+vol.28,no.9,pp.4566–4579,2019. of IEEE International Symposium on Broadband
+[49] B.Series,“Methodologyforthesubjectiveassessmentofthequalityof Multimedia Systems and Broadcasting (BMSB) in
+televisionpictures,”RecommendationITU-RBT,vol.500,pp.500–13, 2022.Hisresearchinterestsincludeperceptualqualityassessment,qualityof
+2012. experience,visualattentionmodeling,extendedreality(XR),andmultimedia
+[50] H.Duan,L.Guo,W.Sun,X.Min,L.Chen,andG.Zhai,“Augmented signalprocessing.
+reality image quality assessment based on visual confusion theory,” in
+2022IEEEInternationalSymposiumonBroadbandMultimediaSystems
+andBroadcasting(BMSB). IEEE,2022,pp.1–6.
+[51] Y. Sun, X. Min, H. Duan, and G. Zhai, “How is visual attention Xinyue Li eceived the B.E. and M.E. degree from
+influenced by text guidance? database and model,” arXiv preprint theShanghaiOceanUniversityofChina,Shanghai,
+arXiv:2404.07537,2024. China,in2023.SheiscurrentlypursuingthePh.D.
+[52] Y. Zhu, X. Zhu, H. Duan, J. Li, K. Zhang, Y. Zhu, L. Chen, X. Min, degree with the Department of Electronic Engi-
+and G. Zhai, “Audio-visual saliency for omnidirectional videos,” in neering, Shanghai Jiao Tong University, Shanghai,
+Proceedings of the International Conference on Image and Graphics China. From Sept. Her research interests include
+(ICIG). Springer,2023,pp.365–378. multimediasignalprocessingandAIforEDA.
+[53] Y.Zhou,W.Gong,Y.Sun,L.Li,J.Wu,andX.Gao,“Pyramidfeature
+aggregation for hierarchical quality prediction of stitched panoramic
+images,”IEEETransactionsonMultimedia(TMM),2022.
+[54] Y.Zhou,W.Gong,Y.Sun,L.Li,K.Gu,andJ.Wu,“Qualityassessment
+forstitchedpanoramicimagesviapatchregistrationandbidimensional
+featureaggregation,”IEEETransactionsonMultimedia(TMM),2023.
+Kang Fu received his B.E. degree from Shanghai
+[55] GoogleMonkSkinTone.[Online].Available:https://skintone.google
+University, Shanghai, China, in 2020 and he is
+[56] Y. Liu, H. Shi, H. Shen, Y. Si, X. Wang, and T. Mei, “A new dataset
+currently pursuing his Ph.D. degree at the School
+and boundary-attention semantic segmentation for face parsing.” in in
+ofElectronicInformationandElectricalEngineering
+Proceedings of the AAAI Conference on Artificial Intelligence (AAAI),
+atShanghaiJiaoTongUniversity.Hisresearchinter-
+2020,pp.11637–11644.
+estsincludeimagequalityassessment,videoquality
+[57] V. Le, J. Brandt, Z. Lin, L. Bourdev, and T. S. Huang, “Interactive
+assessment,and3Dvisualqualityassessment.
+facialfeaturelocalization,”inProceedingsoftheEuropeanConference
+onComputerVision(ECCV). Springer,2012,pp.679–692.
+[58] A. R. Robertson, “The cie 1976 color-difference formulae,” Color
+Research&Application,vol.2,no.1,pp.7–11,1977.
+[59] Q. Xu, B. Zhao, G. Cui, and M. R. Luo, “Testing uniform colour
+spacesusingcolourdifferencesofawidecolourgamut,”OpticsExpress,
+vol.29,no.5,pp.7778–7793,2021.
+Yicong Peng received the B.E. degree and now
+[60] R. Zhang, P. Isola, A. A. Efros, E. Shechtman, and O. Wang, “The
+working toward the Ph.D. degree in Information
+unreasonable effectiveness of deep features as a perceptual metric,” in
+and Communication Engineering from Shanghai
+Proceedings of the IEEE Conference on Computer Vision and Pattern
+Jiao Tong University, Shanghai, China. His cur-
+Recognition(CVPR),2018,pp.586–595.
+rent research interests include computer vision, 3D
+[61] O.Ronneberger,P.Fischer,andT.Brox,“U-net:Convolutionalnetworks
+rendereing, digital human and generative artifitial
+for biomedical image segmentation,” in Medical Image Computing
+intelligence.
+and Computer-Assisted Intervention–MICCAI 2015: 18th International
+Conference,Munich,Germany,October5-9,2015,Proceedings,PartIII
+18. Springer,2015,pp.234–241.
+[62] Z. Wang, K. Xu, Y. Yang, J. Dong, S. Gu, L. Xu, Y. Fang, and
+K. Ma, “Measuring perceptual color differences of smartphone pho-
+tographs,”IEEETransactionsonPatternAnalysisandMachineIntelli-
+gence(TPAMI),2023. QihangXu,animagealgorithmengineeratTrans-
+[63] H.Chen,Z.Wang,Y.Yang,Q.Sun,andK.Ma,“Learningadeepcolor sion. His current research interests are portrait per-
+differencemetricforphotographicimages,”inProceedingsoftheIEEE ception,imagereatouchingandimageediting.
+ConferenceonComputerVisionandPatternRecognition(CVPR),2023,
+pp.22242–22251.
+ShiqiGaoreceivedtheB.E.degreeandnowpursu-
+ingthePh.D.degreeattheDepartmentofElectronic Yuanyuan Chang ,an image algorithm engineer at
+Engineering,ShanghaiJiaoTongUniversity,Shang- Transsion. Her current research interests are color
+hai, China. Her research interests include image science,imagereatouchingandimageediting.
+qualityassessmentandimageenhancement.
+
+=== Page 15 ===
+15
+Jia Wang received the Ph.D. degree in electronic
+engineering from Shanghai Jiao Tong University,
+Chinain2002.HeiscurrentlyaProfessorwiththe
+Department of Electronics Engineering, Shanghai
+JiaoTongUniversity.Hisresearchinterestsinclude
+multiuser information theory and mathematics in
+artificial intelligence. He is a member of Shanghai
+Key Laboratory of Digital Media Processing and
+Transmission.
+Xiongkuo Min received the B.E. degree from
+WuhanUniversity,Wuhan,China,in2013,andthe
+Ph.D. degree from Shanghai Jiao Tong University,
+Shanghai, China, in 2018, where he is currently a
+tenure-track Associate Professor with the Institute
+ofImageCommunicationandNetworkEngineering.
+From Jan. 2016 to Jan. 2017, he was a visiting
+student at University of Waterloo. From Jun. 2018
+to Sept. 2021, he was a Postdoc at Shanghai Jiao
+Tong University. From Jan. 2019 to Jan. 2021, he
+wasavisitingPostdocatTheUniversityofTexasat
+Austin. He received the Best Paper Runner-up Award of IEEE Transactions
+onMultimediain2021,theBestStudentPaperAwardofIEEEInternational
+ConferenceonMultimediaandExpo(ICME)in2016,andtheexcellentPh.D.
+thesis award from the Chinese Institute of Electronics (CIE) in 2020. His
+research interests include image/video/audio quality assessment, quality of
+experience,visualattentionmodeling,extendedreality,andmultimodalsignal
+processing.
+Guangtao Zhai (SM’19) received the B.E. and
+M.E.degreesfromShandongUniversity,Shandong,
+China, in 2001 and 2004, respectively, and the
+Ph.D. degree from Shanghai Jiao Tong University,
+Shanghai, China, in 2009, where he is currently
+a Research Professor with the Institute of Image
+Communication and Information Processing. From
+2008 to 2009, he was a Visiting Student with the
+DepartmentofElectricalandComputerEngineering,
+McMasterUniversity,Hamilton,ON,Canada,where
+hewasaPost-DoctoralFellowfrom2010to2012.
+From 2012 to 2013, he was a Humboldt Research Fellow with the Institute
+of Multimedia Communication and Signal Processing, Friedrich Alexander
+University of Erlangen-Nuremberg, Germany. He received the Award of
+National Excellent Ph.D. Thesis from the Ministry of Education of China
+in 2012. His research interests include multimedia signal processing and
+perceptualsignalprocessing.
+

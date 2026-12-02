@@ -1,0 +1,3 @@
+﻿PATH matlab: D:\Program Files\MATLAB\R2024a\bin\matlab.exe
+DIR: D:\Program Files\MATLAB\R2024a
+DIR: D:\Program Files\MATLAB\R2025a

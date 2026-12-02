@@ -1,0 +1,33 @@
+[警告: 类 'table' 是在类文件夹中定义的，它优先于在 MATLAB 路径中较早出现的同名函数。在以后的版本中，类 'table' 将不再具有优先权。
+
+<a href="matlab: matlab.internal.identifyClassPrecedenceConflicts('table')">点击此处获取冲突项的位置</a>。
+<a href="matlab: helpview('matlab','AtFolderPrecedence');">点击此处获取如何避免此警告的指南</a>。] 
+=== fit_table: 9366 rows x 19 vars ===
+ 1) source             class=cell       size=[9366 1]
+ 2) lab_values         class=cell       size=[9366 1]
+ 3) opinion_scores     class=cell       size=[9366 1]
+ 4) par                class=cell       size=[9366 1]
+ 5) fit_equation       class=cell       size=[9366 1]
+ 6) lab_center         class=cell       size=[9366 1]
+ 7) average_lab        class=cell       size=[9366 1]
+ 8) CCT                class=cell       size=[9366 1]
+ 9) illuminance        class=cell       size=[9366 1]
+10) scene              class=cell       size=[9366 1]
+11) lighting           class=cell       size=[9366 1]
+12) D_equation_str     class=cell       size=[9366 1]
+13) model_ethnicity    class=cell       size=[9366 1]
+14) gender             class=cell       size=[9366 1]
+15) model_id           class=cell       size=[9366 1]
+16) observer_type      class=cell       size=[9366 1]
+17) opinion_score_range class=cell       size=[9366 1]
+18) other_info         class=cell       size=[9366 1]
+19) attribute          class=cell       size=[9366 1]
+=== lab_values class=cell size=[9366 1] ===
+cell{1}: class=double size=[33 3]
+point 1 Lab = [58.5703570345005 9.42249136683704 16.6577874219622]
+n_points = 33
+has lab_center = 1
+wrote D:\work\VIVOSkinExpe\deepskin\_peggy_export\peggy_lab_values.csv rows=309078
+wrote centers rows=9366
+=== done ===
+EXITCODE=0 

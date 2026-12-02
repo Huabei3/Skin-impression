@@ -1,0 +1,98 @@
+﻿P1 dirs: 40
+  f01i  693 files
+  f01r  462 files
+  f02i  693 files
+  f02r  462 files
+  f03i  693 files
+  f03r  462 files
+  f04i  693 files
+  f04r  462 files
+  f05i  693 files
+  f05r  462 files
+  f06i  693 files
+  f06r  462 files
+  f07i  693 files
+  f07r  462 files
+  f08i  693 files
+  f08r  462 files
+  f09i  693 files
+  f09r  462 files
+  f10i  693 files
+  f10r  462 files
+  m01i  693 files
+  m01r  462 files
+  m02i  693 files
+  m02r  462 files
+  m03i  693 files
+  m03r  462 files
+  m04i  693 files
+  m04r  462 files
+  m05i  693 files
+  m05r  462 files
+  m06i  693 files
+  m06r  462 files
+  m07i  693 files
+  m07r  462 files
+  m08i  693 files
+  m08r  462 files
+  m09i  693 files
+  m09r  462 files
+  m10i  693 files
+  m10r  462 files
+--- f01i sample names ---
+  f01ih3k_01.jpg
+  f01ih3k_02.jpg
+  f01ih3k_03.jpg
+  f01ih3k_04.jpg
+  f01ih3k_05.jpg
+--- drawable f01i sample names ---
+  f01ih3k_01.jpg
+  f01ih3k_02.jpg
+  f01ih3k_03.jpg
+  f01ih3k_04.jpg
+  f01ih3k_05.jpg
+--- cross-check f01i: p1=693 drawable=695 onlyP1=0 onlyDraw=2
+   onlyDraw sample: ic_launcher_background.xml, ic_launcher_foreground.xml
+--- cross-check m10r: p1=462 drawable=464 onlyP1=0 onlyDraw=2
+   onlyDraw sample: ic_launcher_background.xml, ic_launcher_foreground.xml
+--- scene prefixes per model ---
+  f01i: 21 scenes: f01ih3k,f01ih4k,f01ih5k,f01ih6k,f01ih7k,f01ih8k,f01ihd65,f01il3k,f01il4k,f01il5k,f01il6k,f01il7k,f01il8k,f01ild65,f01im3k,f01im4k,f01im5k,f01im6k,f01im7k,f01im8k,f01imd65
+  f01r: 14 scenes: f01rrs01,f01rrs02,f01rrs03,f01rrs04,f01rrs05,f01rrs06,f01rrs07,f01rrs08,f01rrs09,f01rrs10,f01rrs11,f01rrs12,f01rrs13,f01rrs14
+  f02i: 21 scenes: f02ih3k,f02ih4k,f02ih5k,f02ih6k,f02ih7k,f02ih8k,f02ihd65,f02il3k,f02il4k,f02il5k,f02il6k,f02il7k,f02il8k,f02ild65,f02im3k,f02im4k,f02im5k,f02im6k,f02im7k,f02im8k,f02imd65
+  f02r: 14 scenes: f02rrs01,f02rrs02,f02rrs03,f02rrs04,f02rrs05,f02rrs06,f02rrs07,f02rrs08,f02rrs09,f02rrs10,f02rrs11,f02rrs12,f02rrs13,f02rrs14
+  f03i: 21 scenes: f03ih3k,f03ih4k,f03ih5k,f03ih6k,f03ih7k,f03ih8k,f03ihd65,f03il3k,f03il4k,f03il5k,f03il6k,f03il7k,f03il8k,f03ild65,f03im3k,f03im4k,f03im5k,f03im6k,f03im7k,f03im8k,f03imd65
+  f03r: 14 scenes: f03rrs01,f03rrs02,f03rrs03,f03rrs04,f03rrs05,f03rrs06,f03rrs07,f03rrs08,f03rrs09,f03rrs10,f03rrs11,f03rrs12,f03rrs13,f03rrs14
+  f04i: 21 scenes: f04ih3k,f04ih4k,f04ih5k,f04ih6k,f04ih7k,f04ih8k,f04ihd65,f04il3k,f04il4k,f04il5k,f04il6k,f04il7k,f04il8k,f04ild65,f04im3k,f04im4k,f04im5k,f04im6k,f04im7k,f04im8k,f04imd65
+  f04r: 14 scenes: f04rrs01,f04rrs02,f04rrs03,f04rrs04,f04rrs05,f04rrs06,f04rrs07,f04rrs08,f04rrs09,f04rrs10,f04rrs11,f04rrs12,f04rrs13,f04rrs14
+  f05i: 21 scenes: f05ih3k,f05ih4k,f05ih5k,f05ih6k,f05ih7k,f05ih8k,f05ihd65,f05il3k,f05il4k,f05il5k,f05il6k,f05il7k,f05il8k,f05ild65,f05im3k,f05im4k,f05im5k,f05im6k,f05im7k,f05im8k,f05imd65
+  f05r: 14 scenes: f05rrs01,f05rrs02,f05rrs03,f05rrs04,f05rrs05,f05rrs06,f05rrs07,f05rrs08,f05rrs09,f05rrs10,f05rrs11,f05rrs12,f05rrs13,f05rrs14
+  f06i: 21 scenes: f06ih3k,f06ih4k,f06ih5k,f06ih6k,f06ih7k,f06ih8k,f06ihd65,f06il3k,f06il4k,f06il5k,f06il6k,f06il7k,f06il8k,f06ild65,f06im3k,f06im4k,f06im5k,f06im6k,f06im7k,f06im8k,f06imd65
+  f06r: 14 scenes: f06rrs01,f06rrs02,f06rrs03,f06rrs04,f06rrs05,f06rrs06,f06rrs07,f06rrs08,f06rrs09,f06rrs10,f06rrs11,f06rrs12,f06rrs13,f06rrs14
+  f07i: 21 scenes: f07ih3k,f07ih4k,f07ih5k,f07ih6k,f07ih7k,f07ih8k,f07ihd65,f07il3k,f07il4k,f07il5k,f07il6k,f07il7k,f07il8k,f07ild65,f07im3k,f07im4k,f07im5k,f07im6k,f07im7k,f07im8k,f07imd65
+  f07r: 14 scenes: f07rrs01,f07rrs02,f07rrs03,f07rrs04,f07rrs05,f07rrs06,f07rrs07,f07rrs08,f07rrs09,f07rrs10,f07rrs11,f07rrs12,f07rrs13,f07rrs14
+  f08i: 21 scenes: f08ih3k,f08ih4k,f08ih5k,f08ih6k,f08ih7k,f08ih8k,f08ihd65,f08il3k,f08il4k,f08il5k,f08il6k,f08il7k,f08il8k,f08ild65,f08im3k,f08im4k,f08im5k,f08im6k,f08im7k,f08im8k,f08imd65
+  f08r: 14 scenes: f08rrs01,f08rrs02,f08rrs03,f08rrs04,f08rrs05,f08rrs06,f08rrs07,f08rrs08,f08rrs09,f08rrs10,f08rrs11,f08rrs12,f08rrs13,f08rrs14
+  f09i: 21 scenes: f09ih3k,f09ih4k,f09ih5k,f09ih6k,f09ih7k,f09ih8k,f09ihd65,f09il3k,f09il4k,f09il5k,f09il6k,f09il7k,f09il8k,f09ild65,f09im3k,f09im4k,f09im5k,f09im6k,f09im7k,f09im8k,f09imd65
+  f09r: 14 scenes: f09rrs01,f09rrs02,f09rrs03,f09rrs04,f09rrs05,f09rrs06,f09rrs07,f09rrs08,f09rrs09,f09rrs10,f09rrs11,f09rrs12,f09rrs13,f09rrs14
+  f10i: 21 scenes: f10ih3k,f10ih4k,f10ih5k,f10ih6k,f10ih7k,f10ih8k,f10ihd65,f10il3k,f10il4k,f10il5k,f10il6k,f10il7k,f10il8k,f10ild65,f10im3k,f10im4k,f10im5k,f10im6k,f10im7k,f10im8k,f10imd65
+  f10r: 14 scenes: f10rrs01,f10rrs02,f10rrs03,f10rrs04,f10rrs05,f10rrs06,f10rrs07,f10rrs08,f10rrs09,f10rrs10,f10rrs11,f10rrs12,f10rrs13,f10rrs14
+  m01i: 21 scenes: m01ih3k,m01ih4k,m01ih5k,m01ih6k,m01ih7k,m01ih8k,m01ihd65,m01il3k,m01il4k,m01il5k,m01il6k,m01il7k,m01il8k,m01ild65,m01im3k,m01im4k,m01im5k,m01im6k,m01im7k,m01im8k,m01imd65
+  m01r: 14 scenes: m01rrs01,m01rrs02,m01rrs03,m01rrs04,m01rrs05,m01rrs06,m01rrs07,m01rrs08,m01rrs09,m01rrs10,m01rrs11,m01rrs12,m01rrs13,m01rrs14
+  m02i: 21 scenes: m02ih3k,m02ih4k,m02ih5k,m02ih6k,m02ih7k,m02ih8k,m02ihd65,m02il3k,m02il4k,m02il5k,m02il6k,m02il7k,m02il8k,m02ild65,m02im3k,m02im4k,m02im5k,m02im6k,m02im7k,m02im8k,m02imd65
+  m02r: 14 scenes: m02rrs01,m02rrs02,m02rrs03,m02rrs04,m02rrs05,m02rrs06,m02rrs07,m02rrs08,m02rrs09,m02rrs10,m02rrs11,m02rrs12,m02rrs13,m02rrs14
+  m03i: 21 scenes: m03ih3k,m03ih4k,m03ih5k,m03ih6k,m03ih7k,m03ih8k,m03ihd65,m03il3k,m03il4k,m03il5k,m03il6k,m03il7k,m03il8k,m03ild65,m03im3k,m03im4k,m03im5k,m03im6k,m03im7k,m03im8k,m03imd65
+  m03r: 14 scenes: m03rrs01,m03rrs02,m03rrs03,m03rrs04,m03rrs05,m03rrs06,m03rrs07,m03rrs08,m03rrs09,m03rrs10,m03rrs11,m03rrs12,m03rrs13,m03rrs14
+  m04i: 21 scenes: m04ih3k,m04ih4k,m04ih5k,m04ih6k,m04ih7k,m04ih8k,m04ihd65,m04il3k,m04il4k,m04il5k,m04il6k,m04il7k,m04il8k,m04ild65,m04im3k,m04im4k,m04im5k,m04im6k,m04im7k,m04im8k,m04imd65
+  m04r: 14 scenes: m04rrs01,m04rrs02,m04rrs03,m04rrs04,m04rrs05,m04rrs06,m04rrs07,m04rrs08,m04rrs09,m04rrs10,m04rrs11,m04rrs12,m04rrs13,m04rrs14
+  m05i: 21 scenes: m05ih3k,m05ih4k,m05ih5k,m05ih6k,m05ih7k,m05ih8k,m05ihd65,m05il3k,m05il4k,m05il5k,m05il6k,m05il7k,m05il8k,m05ild65,m05im3k,m05im4k,m05im5k,m05im6k,m05im7k,m05im8k,m05imd65
+  m05r: 14 scenes: m05rrs01,m05rrs02,m05rrs03,m05rrs04,m05rrs05,m05rrs06,m05rrs07,m05rrs08,m05rrs09,m05rrs10,m05rrs11,m05rrs12,m05rrs13,m05rrs14
+  m06i: 21 scenes: m06ih3k,m06ih4k,m06ih5k,m06ih6k,m06ih7k,m06ih8k,m06ihd65,m06il3k,m06il4k,m06il5k,m06il6k,m06il7k,m06il8k,m06ild65,m06im3k,m06im4k,m06im5k,m06im6k,m06im7k,m06im8k,m06imd65
+  m06r: 14 scenes: m06rrs01,m06rrs02,m06rrs03,m06rrs04,m06rrs05,m06rrs06,m06rrs07,m06rrs08,m06rrs09,m06rrs10,m06rrs11,m06rrs12,m06rrs13,m06rrs14
+  m07i: 21 scenes: m07ih3k,m07ih4k,m07ih5k,m07ih6k,m07ih7k,m07ih8k,m07ihd65,m07il3k,m07il4k,m07il5k,m07il6k,m07il7k,m07il8k,m07ild65,m07im3k,m07im4k,m07im5k,m07im6k,m07im7k,m07im8k,m07imd65
+  m07r: 14 scenes: m07rrs01,m07rrs02,m07rrs03,m07rrs04,m07rrs05,m07rrs06,m07rrs07,m07rrs08,m07rrs09,m07rrs10,m07rrs11,m07rrs12,m07rrs13,m07rrs14
+  m08i: 21 scenes: m08ih3k,m08ih4k,m08ih5k,m08ih6k,m08ih7k,m08ih8k,m08ihd65,m08il3k,m08il4k,m08il5k,m08il6k,m08il7k,m08il8k,m08ild65,m08im3k,m08im4k,m08im5k,m08im6k,m08im7k,m08im8k,m08imd65
+  m08r: 14 scenes: m08rrs01,m08rrs02,m08rrs03,m08rrs04,m08rrs05,m08rrs06,m08rrs07,m08rrs08,m08rrs09,m08rrs10,m08rrs11,m08rrs12,m08rrs13,m08rrs14
+  m09i: 21 scenes: m09ih3k,m09ih4k,m09ih5k,m09ih6k,m09ih7k,m09ih8k,m09ihd65,m09il3k,m09il4k,m09il5k,m09il6k,m09il7k,m09il8k,m09ild65,m09im3k,m09im4k,m09im5k,m09im6k,m09im7k,m09im8k,m09imd65
+  m09r: 14 scenes: m09rrs01,m09rrs02,m09rrs03,m09rrs04,m09rrs05,m09rrs06,m09rrs07,m09rrs08,m09rrs09,m09rrs10,m09rrs11,m09rrs12,m09rrs13,m09rrs14
+  m10i: 21 scenes: m10ih3k,m10ih4k,m10ih5k,m10ih6k,m10ih7k,m10ih8k,m10ihd65,m10il3k,m10il4k,m10il5k,m10il6k,m10il7k,m10il8k,m10ild65,m10im3k,m10im4k,m10im5k,m10im6k,m10im7k,m10im8k,m10imd65
+  m10r: 14 scenes: m10rrs01,m10rrs02,m10rrs03,m10rrs04,m10rrs05,m10rrs06,m10rrs07,m10rrs08,m10rrs09,m10rrs10,m10rrs11,m10rrs12,m10rrs13,m10rrs14

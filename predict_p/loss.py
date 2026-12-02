@@ -55,29 +55,79 @@ class ScoreOnlyLoss(nn.Module):
         corr = cov / denom
         return corr.clamp(-1.0, 1.0)
 
-    def forward(self, pred_score_logits: torch.Tensor, target_score: torch.Tensor) -> Tuple[torch.Tensor, Dict[str, float]]:
+    def forward(self, pred_score_logits: torch.Tensor, target_score: torch.Tensor,
+                attr_mask: torch.Tensor = None) -> Tuple[torch.Tensor, Dict[str, float]]:
+        """
+        Args:
+            pred_score_logits: (B, 1) or (B, N_attrs) logits.
+            target_score: (B, 1) or (B, N_attrs) targets.
+            attr_mask: (B, N_attrs) optional mask, 1.0=valid, 0.0=NaN.
+                       Only used when pred_score_logits is multi-head (dim > 1).
+        """
         target_score = self._maybe_normalize_target_score(target_score)
         target_for_corr = target_score
         target_score = self._apply_label_smoothing(target_score)
 
+        is_multi_head = pred_score_logits.dim() == 2 and pred_score_logits.shape[1] > 1
+
         if self.ew_enabled:
             with torch.no_grad():
-                w = 1.0 + self.ew_lambda * torch.pow(torch.abs(target_score - 0.5) / 0.5, self.ew_gamma)
+                w = 1.0 + self.ew_lambda * torch.pow(
+                    torch.abs(target_score - 0.5) / 0.5, self.ew_gamma
+                )
         else:
             w = torch.ones_like(target_score)
 
         bce_vec = self.bce_logits(pred_score_logits, target_score)
-        bce = (bce_vec * w).mean()
 
-        pred_prob = torch.sigmoid(pred_score_logits)
-        reg = self.smooth_l1(pred_prob, target_score)
+        if is_multi_head and attr_mask is not None and attr_mask.shape == target_score.shape:
+            # Multi-head with loss_mask: apply mask to both BCE and SmoothL1
+            attr_mask = attr_mask.to(dtype=bce_vec.dtype, device=bce_vec.device)
+            # Weighted BCE: per-element BCE * extreme_weight * mask
+            bce_masked = (bce_vec * w * attr_mask).sum()
+            n_valid = attr_mask.sum().clamp_min(1.0)
+            bce = bce_masked / n_valid
+
+            # Masked SmoothL1
+            pred_prob = torch.sigmoid(pred_score_logits)
+            l1_diff = torch.abs(pred_prob - target_score)
+            beta = 1.0
+            smooth_l1 = torch.where(
+                l1_diff < beta,
+                0.5 / beta * l1_diff ** 2,
+                l1_diff - 0.5 * beta,
+            )
+            reg = (smooth_l1 * attr_mask).sum() / n_valid
+        else:
+            # Original single-head or multi-head without mask
+            bce = (bce_vec * w).mean()
+            pred_prob = torch.sigmoid(pred_score_logits)
+            reg = self.smooth_l1(pred_prob, target_score)
+
         score_loss = 0.5 * bce + 0.5 * reg
 
         pearson_loss = pred_score_logits.new_tensor(0.0)
         if self.pearson_weight > 0.0 and pred_prob.numel() > 1:
-            corr = self._pearson_corr(pred_prob, target_for_corr)
-            if torch.isfinite(corr):
-                pearson_loss = 1.0 - corr
+            if is_multi_head and attr_mask is not None and attr_mask.shape == target_score.shape:
+                # Multi-head: per-attribute Pearson with mask, then average
+                pearson_sum = pred_score_logits.new_tensor(0.0)
+                n_attrs_with_data = 0
+                for ia in range(attr_mask.shape[1]):
+                    m = attr_mask[:, ia] > 0.5
+                    if m.sum() < 2:
+                        continue
+                    p = pred_prob[:, ia][m]
+                    t = target_for_corr[:, ia][m]
+                    corr_i = self._pearson_corr(p, t)
+                    if torch.isfinite(corr_i):
+                        pearson_sum = pearson_sum + (1.0 - corr_i)
+                        n_attrs_with_data += 1
+                if n_attrs_with_data > 0:
+                    pearson_loss = pearson_sum / n_attrs_with_data
+            else:
+                corr = self._pearson_corr(pred_prob, target_for_corr)
+                if torch.isfinite(corr):
+                    pearson_loss = 1.0 - corr
 
         total = score_loss + self.pearson_weight * pearson_loss
         return total, {

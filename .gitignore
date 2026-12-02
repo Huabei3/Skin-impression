@@ -2,6 +2,20 @@
 pretrained_models/Universal_preference_V3_best.pth
 facial_preference/output/
 
+# === 模型权重（单文件常 >50MB，超过 GitHub 100MB 硬上限，不入库） ===
+*.pth
+*.pt
+*.safetensors
+
+# === 本地缓存 / 临时导出（不入库） ===
+.tmp_mailscan/
+.playwright-cli/
+.codebuddy/
+_peggy_export/
+peggy_fit_lab_long.csv
+# 语音转录的原始音频（文本/字幕/脚本仍入库）
+_transcribe_peggy/*.wav
+
 # === Python ===
 __pycache__/
 *.pyc

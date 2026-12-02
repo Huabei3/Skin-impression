@@ -1,0 +1,497 @@
+===== Batch Inference Started: Wed Jul 22 12:01:17 CST 2026 =====
+[12:01:17] full_v1_loss_mask / SA ...
+2026-07-22 12:02:10,073 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/full_v1_loss_mask/predict_p_SA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8090
+    01Preference: pearson_r=0.8090
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.7937
+    06Healthy: pearson_r=0.8035
+    07Fidelity: pearson_r=0.6808
+    08Harmony: pearson_r=0.7431
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:02:41] full_v1_loss_mask / CA ...
+2026-07-22 12:03:36,576 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/full_v1_loss_mask/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7596
+    01Preference: pearson_r=0.7596
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.7523
+    06Healthy: pearson_r=0.7582
+    07Fidelity: pearson_r=0.6047
+    08Harmony: pearson_r=0.6446
+    09Fair: pearson_r=0.7314
+    10Ruddy: pearson_r=0.8326
+---
+[12:04:09] full_v1_loss_mask / AS ...
+2026-07-22 12:05:04,649 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/full_v1_loss_mask/predict_p_AS/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8797
+    01Preference: pearson_r=0.8797
+    02Attractiveness: pearson_r=0.8890
+    03Feminine: pearson_r=0.7306
+    04Cooperative: pearson_r=0.8844
+    05Youth: pearson_r=0.8273
+    06Healthy: pearson_r=0.9001
+    07Fidelity: pearson_r=0.1897
+    08Harmony: pearson_r=0.8534
+    09Fair: pearson_r=0.8646
+    10Ruddy: pearson_r=0.8990
+---
+[12:05:35] full_v1_loss_mask / AF ...
+2026-07-22 12:06:29,916 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/full_v1_loss_mask/predict_p_AF/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[12:06:55] ablation_face_only_loss_mask_v3 / SA ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:07:47] ablation_face_only_loss_mask_v3 / CA ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:08:47] ablation_face_only_loss_mask_v3 / AS ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:09:46] ablation_face_only_loss_mask_v3 / AF ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:10:44] ablation_concat_loss_mask_v3 / SA ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:11:41] ablation_concat_loss_mask_v3 / CA ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:12:39] ablation_concat_loss_mask_v3 / AS ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:13:40] ablation_concat_loss_mask_v3 / AF ...
+Traceback (most recent call last):
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for PredictPNetwork:
+---
+[12:14:39] ablation_resnet50_loss_mask_v3 / SA ...
+2026-07-22 12:15:37,425 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_resnet50_loss_mask_v3/predict_p_SA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8877
+    01Preference: pearson_r=0.8877
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.8530
+    06Healthy: pearson_r=0.8674
+    07Fidelity: pearson_r=0.7486
+    08Harmony: pearson_r=0.8853
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:16:21] ablation_resnet50_loss_mask_v3 / CA ...
+2026-07-22 12:17:18,255 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_resnet50_loss_mask_v3/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8561
+    01Preference: pearson_r=0.8561
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.8531
+    06Healthy: pearson_r=0.8720
+    07Fidelity: pearson_r=0.7546
+    08Harmony: pearson_r=0.7987
+    09Fair: pearson_r=0.8461
+    10Ruddy: pearson_r=0.8689
+---
+[12:18:01] ablation_resnet50_loss_mask_v3 / AS ...
+2026-07-22 12:19:10,499 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_resnet50_loss_mask_v3/predict_p_AS/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8309
+    01Preference: pearson_r=0.8309
+    02Attractiveness: pearson_r=0.8472
+    03Feminine: pearson_r=0.7628
+    04Cooperative: pearson_r=0.8496
+    05Youth: pearson_r=0.7824
+    06Healthy: pearson_r=0.8458
+    07Fidelity: pearson_r=0.4353
+    08Harmony: pearson_r=0.8358
+    09Fair: pearson_r=0.8418
+    10Ruddy: pearson_r=0.8988
+---
+[12:19:55] ablation_resnet50_loss_mask_v3 / AF ...
+2026-07-22 12:20:50,924 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_resnet50_loss_mask_v3/predict_p_AF/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7114
+    01Preference: pearson_r=0.7114
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.5260
+    06Healthy: pearson_r=0.7538
+    07Fidelity: pearson_r=0.6171
+    08Harmony: pearson_r=0.6065
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:21:25] ablation_mobilenetv3s_v3 / SA ...
+2026-07-22 12:22:21,156 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_mobilenetv3s_v3/predict_p_SA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7612
+    01Preference: pearson_r=0.7612
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.7528
+    06Healthy: pearson_r=0.7696
+    07Fidelity: pearson_r=0.6358
+    08Harmony: pearson_r=0.6738
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:23:01] ablation_vitb16_v3 / SA ...
+2026-07-22 12:24:06,953 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_vitb16_v3/predict_p_SA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.4435
+    01Preference: pearson_r=0.4435
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.4538
+    06Healthy: pearson_r=0.4743
+    07Fidelity: pearson_r=0.3750
+    08Harmony: pearson_r=0.3444
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:24:51] ablation_vitb16_v3 / CA ...
+2026-07-22 12:25:58,507 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_vitb16_v3/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.6226
+    01Preference: pearson_r=0.6226
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.5724
+    06Healthy: pearson_r=0.6150
+    07Fidelity: pearson_r=0.4685
+    08Harmony: pearson_r=0.3848
+    09Fair: pearson_r=0.4777
+    10Ruddy: pearson_r=0.6996
+---
+[12:26:59] ablation_vitb16_v3 / AS ...
+2026-07-22 12:28:07,510 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_vitb16_v3/predict_p_AS/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7003
+    01Preference: pearson_r=0.7003
+    02Attractiveness: pearson_r=0.6824
+    03Feminine: pearson_r=0.3974
+    04Cooperative: pearson_r=0.7127
+    05Youth: pearson_r=0.5003
+    06Healthy: pearson_r=0.7110
+    07Fidelity: pearson_r=0.5766
+    08Harmony: pearson_r=0.3804
+    09Fair: pearson_r=0.3354
+    10Ruddy: pearson_r=0.6928
+---
+[12:28:51] ablation_vitb16_v3 / AF ...
+2026-07-22 12:30:00,403 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_vitb16_v3/predict_p_AF/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[12:30:31] ablation_se_fusion_v3 / SA ...
+2026-07-22 12:31:24,142 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_se_fusion_v3/predict_p_SA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7640
+    01Preference: pearson_r=0.7640
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.7525
+    06Healthy: pearson_r=0.7587
+    07Fidelity: pearson_r=0.6216
+    08Harmony: pearson_r=0.6891
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:32:07] ablation_se_fusion_v3 / CA ...
+2026-07-22 12:33:05,330 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_se_fusion_v3/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8348
+    01Preference: pearson_r=0.8348
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.8694
+    06Healthy: pearson_r=0.8090
+    07Fidelity: pearson_r=0.7484
+    08Harmony: pearson_r=0.7451
+    09Fair: pearson_r=0.8316
+    10Ruddy: pearson_r=0.6346
+---
+[12:34:00] ablation_se_fusion_v3 / AS ...
+2026-07-22 12:34:56,146 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_se_fusion_v3/predict_p_AS/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8648
+    01Preference: pearson_r=0.8648
+    02Attractiveness: pearson_r=0.8652
+    03Feminine: pearson_r=0.5521
+    04Cooperative: pearson_r=0.8575
+    05Youth: pearson_r=0.7573
+    06Healthy: pearson_r=0.8634
+    07Fidelity: pearson_r=0.7442
+    08Harmony: pearson_r=0.6864
+    09Fair: pearson_r=0.5719
+    10Ruddy: pearson_r=0.6546
+---
+[12:35:31] ablation_se_fusion_v3 / AF ...
+2026-07-22 12:36:26,941 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_se_fusion_v3/predict_p_AF/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7965
+    01Preference: pearson_r=0.7965
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.6836
+    06Healthy: pearson_r=0.7571
+    07Fidelity: pearson_r=0.6178
+    08Harmony: pearson_r=0.6015
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:37:08] ablation_cross_attn_v3 / SA ...
+2026-07-22 12:37:59,599 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_cross_attn_v3/predict_p_SA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7632
+    01Preference: pearson_r=0.7632
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.7462
+    06Healthy: pearson_r=0.7664
+    07Fidelity: pearson_r=0.6339
+    08Harmony: pearson_r=0.6862
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:38:44] ablation_cross_attn_v3 / CA ...
+2026-07-22 12:39:45,078 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_cross_attn_v3/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8493
+    01Preference: pearson_r=0.8493
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.8800
+    06Healthy: pearson_r=0.8238
+    07Fidelity: pearson_r=0.7871
+    08Harmony: pearson_r=0.7903
+    09Fair: pearson_r=0.8413
+    10Ruddy: pearson_r=0.6179
+---
+[12:40:56] ablation_cross_attn_v3 / AS ...
+2026-07-22 12:41:52,227 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_cross_attn_v3/predict_p_AS/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[12:42:27] ablation_cross_attn_v3 / AF ...
+2026-07-22 12:43:24,039 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_cross_attn_v3/predict_p_AF/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8017
+    01Preference: pearson_r=0.8017
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.6568
+    06Healthy: pearson_r=0.7708
+    07Fidelity: pearson_r=0.5197
+    08Harmony: pearson_r=0.5280
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:44:03] ablation_stat_stream_v3 / SA ...
+2026-07-22 12:45:00,156 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_stat_stream_v3/predict_p_SA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7593
+    01Preference: pearson_r=0.7593
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.7376
+    06Healthy: pearson_r=0.7432
+    07Fidelity: pearson_r=0.6316
+    08Harmony: pearson_r=0.6721
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[12:45:47] ablation_stat_stream_v3 / CA ...
+2026-07-22 12:46:41,625 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_stat_stream_v3/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7769
+    01Preference: pearson_r=0.7769
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.8321
+    06Healthy: pearson_r=0.7510
+    07Fidelity: pearson_r=0.6852
+    08Harmony: pearson_r=0.6910
+    09Fair: pearson_r=0.8303
+    10Ruddy: pearson_r=0.6121
+---
+[12:47:26] ablation_stat_stream_v3 / AS ...
+2026-07-22 12:50:38,316 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_stat_stream_v3/predict_p_AS/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[12:52:29] ablation_stat_stream_v3 / AF ...
+2026-07-22 12:56:20,104 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_stat_stream_v3/predict_p_AF/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[12:58:44] ablation_lab_center_v3 / SA ...
+2026-07-22 13:02:45,712 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_lab_center_v3/predict_p_SA/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[13:04:21] ablation_lab_center_v3 / CA ...
+2026-07-22 13:08:01,009 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_lab_center_v3/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8090
+    01Preference: pearson_r=0.8090
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.8384
+    06Healthy: pearson_r=0.7776
+    07Fidelity: pearson_r=0.7447
+    08Harmony: pearson_r=0.7260
+    09Fair: pearson_r=0.8092
+    10Ruddy: pearson_r=0.5663
+---
+[13:10:00] ablation_lab_center_v3 / AS ...
+2026-07-22 13:11:14,687 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_lab_center_v3/predict_p_AS/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8683
+    01Preference: pearson_r=0.8683
+    02Attractiveness: pearson_r=0.8768
+    03Feminine: pearson_r=0.6081
+    04Cooperative: pearson_r=0.8599
+    05Youth: pearson_r=0.7847
+    06Healthy: pearson_r=0.8634
+    07Fidelity: pearson_r=0.7593
+    08Harmony: pearson_r=0.7370
+    09Fair: pearson_r=0.6096
+    10Ruddy: pearson_r=0.6769
+---
+[13:12:20] ablation_lab_center_v3 / AF ...
+2026-07-22 13:13:31,622 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_lab_center_v3/predict_p_AF/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.7575
+    01Preference: pearson_r=0.7575
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.6170
+    06Healthy: pearson_r=0.7304
+    07Fidelity: pearson_r=0.5936
+    08Harmony: pearson_r=0.5628
+    09Fair: pearson_r=N/A
+    10Ruddy: pearson_r=N/A
+---
+[13:14:30] ablation_bce_loss_v3 / SA ...
+2026-07-22 13:15:35,038 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_bce_loss_v3/predict_p_SA/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[13:16:01] ablation_bce_loss_v3 / CA ...
+2026-07-22 13:17:07,089 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_bce_loss_v3/predict_p_CA/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8127
+    01Preference: pearson_r=0.8127
+    02Attractiveness: pearson_r=N/A
+    03Feminine: pearson_r=N/A
+    04Cooperative: pearson_r=N/A
+    05Youth: pearson_r=0.8237
+    06Healthy: pearson_r=0.7759
+    07Fidelity: pearson_r=0.7022
+    08Harmony: pearson_r=0.7003
+    09Fair: pearson_r=0.7759
+    10Ruddy: pearson_r=0.6378
+---
+[13:17:45] ablation_bce_loss_v3 / AS ...
+2026-07-22 13:18:36,619 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_bce_loss_v3/predict_p_AS/checkpoints/best_model.pth
+  OVERALL (01Preference)
+  pearson: 0.8771
+    01Preference: pearson_r=0.8771
+    02Attractiveness: pearson_r=0.8937
+    03Feminine: pearson_r=0.6320
+    04Cooperative: pearson_r=0.8788
+    05Youth: pearson_r=0.7897
+    06Healthy: pearson_r=0.8809
+    07Fidelity: pearson_r=0.7467
+    08Harmony: pearson_r=0.6982
+    09Fair: pearson_r=0.6143
+    10Ruddy: pearson_r=0.7509
+---
+[13:19:12] ablation_bce_loss_v3 / AF ...
+2026-07-22 13:20:02,987 - INFO - Loaded checkpoint from /root/autodl-tmp/deepskin/predict_p/output/ablation_bce_loss_v3/predict_p_AF/checkpoints/best_model.pth
+Traceback (most recent call last):
+torch.AcceleratorError: Caught AcceleratorError in pin memory thread for device 0.
+Original Traceback (most recent call last):
+torch.AcceleratorError: CUDA error: invalid argument
+Search for `cudaErrorInvalidValue' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+---
+[13:20:24] ablation_mscman_backbone_v3 / SA ...
+Traceback (most recent call last):
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory. This is an internal miniz error. If you are seeing this error, there is a high likelihood that your checkpoint file is corrupted. This can happen if the checkpoint was not saved properly, was transferred incorrectly, or the file was modified after saving.
+---
+[13:21:17] ablation_mscman_backbone_v3 / CA ...
+Traceback (most recent call last):
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory. This is an internal miniz error. If you are seeing this error, there is a high likelihood that your checkpoint file is corrupted. This can happen if the checkpoint was not saved properly, was transferred incorrectly, or the file was modified after saving.
+---
+[13:22:11] ablation_mscman_backbone_v3 / AS ...
+Traceback (most recent call last):
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory. This is an internal miniz error. If you are seeing this error, there is a high likelihood that your checkpoint file is corrupted. This can happen if the checkpoint was not saved properly, was transferred incorrectly, or the file was modified after saving.
+---
+[13:23:05] ablation_mscman_backbone_v3 / AF ...
+Traceback (most recent call last):
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory. This is an internal miniz error. If you are seeing this error, there is a high likelihood that your checkpoint file is corrupted. This can happen if the checkpoint was not saved properly, was transferred incorrectly, or the file was modified after saving.
+---
+===== Batch Inference Finished: Wed Jul 22 13:23:56 CST 2026 =====

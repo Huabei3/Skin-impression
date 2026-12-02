@@ -42,7 +42,12 @@ class FacialPreferenceDataset(Dataset):
                  allowed_scenes: Optional[List] = None,
                  valid_prefixes: Optional[List[str]] = None,
                  test_prefixes: Optional[List[str]] = None,
-                 split_export_path: Optional[str] = None):
+                 split_export_path: Optional[str] = None,
+                 # ===== Multi-head / Multi-attribute support =====
+                 multi_head: bool = False,
+                 attribute_head_names: Optional[List[str]] = None,
+                 attribute_gt_dir: Optional[Path] = None,
+                 nan_handling: str = "fallback_0.5",):
         """
         初始化数据集
         
@@ -85,12 +90,30 @@ class FacialPreferenceDataset(Dataset):
         self.val_ratio = val_ratio
         self.test_ratio = test_ratio
         
+        # ===== Multi-head / Multi-attribute support =====
+        self.multi_head = bool(multi_head)
+        self.attribute_head_names = list(attribute_head_names) if attribute_head_names else []
+        self.attribute_gt_dir = Path(attribute_gt_dir) if attribute_gt_dir is not None else None
+        self.nan_handling = str(nan_handling).strip().lower()
+        # ==================================================
+
         # 加载数据
         self.data_items = self._load_data()
+
+        # Phase 0: 预计算 Statistical Stream 特征（scene_type, CCT, illuminance, ethnicity, gender）
+        from predict_p.models.stat_stream import extract_metadata as _extract_stat
+        for item in self.data_items:
+            oname = item.get("original_name", "")
+            item["stat_features"] = _extract_stat(oname) if oname else torch.zeros(11)
 
         # 如有需要，按编号过滤（基于子文件夹名/Sheet名，例如 f01i/m01r）
         if self.allowed_ids is not None:
             self._filter_by_ids()
+
+        # ===== Multi-head: 加载多属性 GT 分数 =====
+        if self.multi_head and self.attribute_head_names and self.attribute_gt_dir is not None:
+            self._load_attribute_scores()
+        # ==========================================
 
         # 保存一份全量数据副本（供 manual_prefix 导出 xlsx 使用）
         self._all_data_items_for_export = list(self.data_items)
@@ -139,14 +162,17 @@ class FacialPreferenceDataset(Dataset):
                 a_star = float(row.iloc[3])
                 b_star = float(row.iloc[4])
 
+                # A9: (50, 0, 0) = placeholder missing Lab → NaN
+                if abs(l_star - 50.0) < 0.01 and abs(a_star) < 0.01 and abs(b_star) < 0.01:
+                    l_star = np.nan; a_star = np.nan; b_star = np.nan
+
                 # 过滤无效标注（NaN/Inf）
-                if not np.isfinite(preference_score) or not np.isfinite(a_star) or not np.isfinite(b_star):
-                    logger.warning(f"Skip row with invalid labels in sheet '{sheet_name}', index {idx}:")
-                    logger.warning(f"  score={preference_score}, a*={a_star}, b*={b_star}")
+                if not np.isfinite(preference_score):
                     continue
                 if not np.isfinite(l_star):
-                    # 若 GT 缺失 L*，回退到常用参考值，避免整个样本被丢弃
-                    l_star = 50.0
+                    l_star = np.nan  # keep sample, mask in loss
+                if not np.isfinite(a_star) or not np.isfinite(b_star):
+                    a_star = np.nan; b_star = np.nan  # keep sample, mask in loss
                 
                 # 构建文件路径
                 # 人脸RGB文件：原名_face.jpg
@@ -187,6 +213,97 @@ class FacialPreferenceDataset(Dataset):
         
         logger.info(f"Total loaded samples: {len(data_items)}")
         return data_items
+
+    def _load_attribute_scores(self) -> None:
+        """Load multi-attribute GT scores from individual toMax_gt_*.xlsx files.
+
+        For each attribute in self.attribute_head_names (e.g., "01Preference"),
+        opens gt/toMax_gt_01Preference.xlsx, reads the score from column B (index 1)
+        per (sheet_name, original_name) key. Builds:
+          - attribute_scores: np.ndarray (N_attrs,) float32, NaN where missing
+          - attribute_mask:  np.ndarray (N_attrs,) float32, 1.0=valid, 0.0=NaN
+
+        Applies self.nan_handling:
+          - "fallback_0.5": Replace NaN with 0.5, mask=1.0 for all.
+          - "skip_sample":   Drop samples where any attribute is NaN.
+          - "loss_mask":     Keep NaN, set mask=0.0 for NaN positions.
+        """
+        import pandas as pd
+
+        logger.info(
+            f"Loading {len(self.attribute_head_names)} attribute GT files "
+            f"from {self.attribute_gt_dir} (nan_handling={self.nan_handling})"
+        )
+
+        # Build lookup: (scene_person, original_name) → list of scores per attribute
+        attr_scores_map: Dict[tuple, List[float]] = {}
+        for item in self.data_items:
+            key = (str(item["scene_person"]), str(item["original_name"]))
+            attr_scores_map[key] = [np.nan] * len(self.attribute_head_names)
+
+        for attr_idx, attr_name in enumerate(self.attribute_head_names):
+            xlsx_path = self.attribute_gt_dir / f"toMax_gt_{attr_name}.xlsx"
+            if not xlsx_path.exists():
+                logger.warning(f"Attribute GT file not found: {xlsx_path}, "
+                               f"all scores for {attr_name} will be NaN")
+                continue
+
+            excel_file = pd.ExcelFile(xlsx_path)
+            for sheet_name in excel_file.sheet_names:
+                df = pd.read_excel(excel_file, sheet_name=sheet_name)
+                for _, row in df.iterrows():
+                    original_name = str(row.iloc[0])
+                    try:
+                        score = float(row.iloc[1])
+                    except (ValueError, TypeError):
+                        score = np.nan
+                    key = (str(sheet_name), original_name)
+                    if key in attr_scores_map:
+                        attr_scores_map[key][attr_idx] = score
+
+        # Apply nan handling and build per-item attributes
+        if self.nan_handling == "skip_sample":
+            # Drop samples where any attribute is NaN
+            valid_data_items = []
+            for item in self.data_items:
+                key = (str(item["scene_person"]), str(item["original_name"]))
+                scores = attr_scores_map.get(key)
+                if scores is None:
+                    continue
+                arr = np.array(scores, dtype=np.float32)
+                if np.all(np.isfinite(arr)):
+                    item["attribute_scores"] = arr
+                    item["attribute_mask"] = np.ones(len(self.attribute_head_names), dtype=np.float32)
+                    valid_data_items.append(item)
+            n_dropped = len(self.data_items) - len(valid_data_items)
+            self.data_items = valid_data_items
+            logger.info(f"skip_sample: dropped {n_dropped} samples with NaN attributes, "
+                        f"kept {len(self.data_items)}")
+
+        elif self.nan_handling == "loss_mask":
+            for item in self.data_items:
+                key = (str(item["scene_person"]), str(item["original_name"]))
+                scores = attr_scores_map.get(key)
+                if scores is None:
+                    arr = np.full(len(self.attribute_head_names), np.nan, dtype=np.float32)
+                else:
+                    arr = np.array(scores, dtype=np.float32)
+                mask = np.isfinite(arr).astype(np.float32)
+                arr = np.nan_to_num(arr, nan=0.0).astype(np.float32)
+                item["attribute_scores"] = arr
+                item["attribute_mask"] = mask
+
+        else:  # "fallback_0.5" (default)
+            for item in self.data_items:
+                key = (str(item["scene_person"]), str(item["original_name"]))
+                scores = attr_scores_map.get(key)
+                if scores is None:
+                    arr = np.full(len(self.attribute_head_names), 0.5, dtype=np.float32)
+                else:
+                    arr = np.array(scores, dtype=np.float32)
+                    arr = np.nan_to_num(arr, nan=0.5).astype(np.float32)
+                item["attribute_scores"] = arr
+                item["attribute_mask"] = np.ones(len(self.attribute_head_names), dtype=np.float32)
 
     @staticmethod
     def _normalize_ids(allowed_ids: Optional[List]) -> Optional[List[str]]:
@@ -942,8 +1059,16 @@ class FacialPreferenceDataset(Dataset):
             'preference_L': preference_L,
             'preference_center': preference_center
         }
+        # Phase 0: Statistical Stream — 预计算的统计特征 (11-D tensor, no string)
+        if 'stat_features' in data_item:
+            out['stat_features'] = data_item['stat_features']
         if face_uv is not None:
             out['face_uv'] = face_uv
+        # ===== Multi-head: attribute scores + mask =====
+        if self.multi_head and 'attribute_scores' in data_item:
+            out['attribute_scores'] = torch.from_numpy(data_item['attribute_scores']).float()
+            out['attribute_mask'] = torch.from_numpy(data_item['attribute_mask']).float()
+        # ===============================================
         return out
 
 
@@ -1022,8 +1147,18 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
     # v3 is RGB-only, skip loading UV to reduce CPU/I/O overhead.
     model_variant = str(config.get("MODEL_VARIANT", "v1")).lower().strip()
     load_uv = model_variant != "v3"
+    # SIT model: no UV needed (pure RGB)
+    if str(config.get("MODEL_BACKBONE", "")).lower().strip() == "sit":
+        load_uv = False
     uv_is_hist = bool(config.get("FACE_UV_IS_HIST", False))
     uv_log_ratio = bool(((config.get("MODEL", {}) or {}).get("face_stream", {}) or {}).get("uv_log_ratio", False))
+
+    # ===== Multi-head config =====
+    multi_head = bool(config.get("MULTI_HEAD", False))
+    attribute_head_names = list(config.get("ATTRIBUTE_HEAD_NAMES", [])) if multi_head else None
+    attribute_gt_dir = Path(config["ATTRIBUTE_GT_DIR"]) if multi_head and config.get("ATTRIBUTE_GT_DIR") else None
+    nan_handling = str(config.get("NAN_HANDLING", "fallback_0.5"))
+    # =============================
 
     dl_cfg = config.get("DATALOADER", {}) or {}
     num_workers = int(dl_cfg.get("num_workers", 0))
@@ -1071,6 +1206,10 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         valid_prefixes=valid_prefixes,
         test_prefixes=test_prefixes,
         split_export_path=split_export_path,  # 只在 train 时导出
+        multi_head=multi_head,
+        attribute_head_names=attribute_head_names,
+        attribute_gt_dir=attribute_gt_dir,
+        nan_handling=nan_handling,
     )
     
     val_dataset = FacialPreferenceDataset(
@@ -1093,6 +1232,10 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         valid_prefixes=valid_prefixes,
         test_prefixes=test_prefixes,
         split_export_path=None,  # 不重复导出
+        multi_head=multi_head,
+        attribute_head_names=attribute_head_names,
+        attribute_gt_dir=attribute_gt_dir,
+        nan_handling=nan_handling,
     )
     
     test_dataset = FacialPreferenceDataset(
@@ -1115,6 +1258,10 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         valid_prefixes=valid_prefixes,
         test_prefixes=test_prefixes,
         split_export_path=None,  # 不重复导出
+        multi_head=multi_head,
+        attribute_head_names=attribute_head_names,
+        attribute_gt_dir=attribute_gt_dir,
+        nan_handling=nan_handling,
     )
     
     # 创建数据加载器

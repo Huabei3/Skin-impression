@@ -1,0 +1,121 @@
+- generic [active] [ref=e1]:
+  - generic:
+    - alert
+    - alert
+  - generic [ref=e3]:
+    - text: By continuing to use and navigate this website, you are agreeing to the use of cookies.
+    - button "Accept Use Of Cookies" [ref=e4] [cursor=pointer]: Accept
+    - button "Close Cookies Notice" [ref=e5] [cursor=pointer]: Close
+  - generic [ref=e6]:
+    - banner [ref=e7]:
+      - generic:
+        - link "Skip to main content":
+          - /url: "#content"
+      - navigation "Header Menu" [ref=e11]:
+        - link [ref=e12] [cursor=pointer]:
+          - /url: https://careers.a-star.edu.sg/
+          - img [ref=e13]
+        - list [ref=e14]:
+          - listitem [ref=e15]:
+            - link "Home Page" [ref=e16] [cursor=pointer]:
+              - /url: /
+          - listitem [ref=e17]:
+            - link "Corporate Site" [ref=e18] [cursor=pointer]:
+              - /url: https://www.a-star.edu.sg/
+          - listitem [ref=e19]:
+            - button "Careers" [ref=e20] [cursor=pointer]: Careers
+      - generic [ref=e23]:
+        - link "View profile" [ref=e26] [cursor=pointer]:
+          - /url: "#"
+        - link "Employee Login" [ref=e29] [cursor=pointer]:
+          - /url: javascript:;
+    - main [ref=e31]:
+      - generic [ref=e32]:
+        - search [ref=e34]:
+          - generic [ref=e35]:
+            - generic [ref=e37]:
+              - generic "Search by Keyword" [ref=e38]: 
+              - searchbox "Search by Keyword" [ref=e39]: "3226"
+            - button "Search Jobs" [ref=e41] [cursor=pointer]
+        - generic [ref=e84]:
+          - link "Get Job Alerts for This Search" [ref=e85] [cursor=pointer]:
+            - img [ref=e86]
+            - text: Get Job Alerts for This Search
+          - generic [ref=e88]:
+            - region "Refine your search" [ref=e90]:
+              - generic [ref=e91]: Refine your search
+              - generic [ref=e92]:
+                - heading "Refine your search" [level=2] [ref=e93]
+                - generic [ref=e94]:
+                  - button "Job Category" [ref=e96] [cursor=pointer]:
+                    - heading "Job Category" [level=3] [ref=e97]
+                    - img [ref=e98]
+                  - button "Entity/Division" [ref=e101] [cursor=pointer]:
+                    - heading "Entity/Division" [level=3] [ref=e102]
+                    - img [ref=e103]
+                  - button "Job Location" [ref=e106] [cursor=pointer]:
+                    - heading "Job Location" [level=3] [ref=e107]
+                    - img [ref=e108]
+            - region [ref=e111]:
+              - generic [ref=e112]: 1 of 1 results
+              - generic [ref=e114]:
+                - heading "1 of 1 results" [level=2] [ref=e115]
+                - generic [ref=e116]:
+                  - generic [ref=e117]:
+                    - generic [ref=e118]: Sort by
+                    - generic [ref=e119] [cursor=pointer]:
+                      - generic [ref=e120]:
+                        - combobox "Sort by" [ref=e121]: Most Relevant
+                        - img [ref=e124]
+                      - generic: Most Relevant
+                      - generic: Most Recent
+                  - listbox "Switch between list and map view" [ref=e127]:
+                    - generic:
+                      - option "List View" [selected] [ref=e129] [cursor=pointer]:
+                        - img [ref=e131]
+                      - option "Map View" [ref=e134] [cursor=pointer]:
+                        - img [ref=e136]
+              - list [ref=e138]:
+                - listitem [ref=e139]:
+                  - link "Senior Research Engineer II, Optics & Imaging Systems, job posting 1 of 1" [ref=e141] [cursor=pointer]:
+                    - /url: /default/job/Senior-Research-Engineer-II%2C-Optics-&amp;-Imaging-Systems/3226-en_GB
+                    - text: Senior Research Engineer II, Optics & Imaging Systems
+                  - generic [ref=e142]:
+                    - generic [ref=e143]: Requisition ID:3226•
+                    - generic [ref=e144]: Singapore Institute of Manufacturing Technology
+    - contentinfo [ref=e42]:
+      - generic [ref=e45]:
+        - list [ref=e46]:
+          - listitem [ref=e47]:
+            - link "About A*STAR" [ref=e48] [cursor=pointer]:
+              - /url: https://www.a-star.edu.sg/about-astar
+          - listitem [ref=e49]: Research
+          - listitem [ref=e50]: Innovation and Enterprise
+          - listitem [ref=e51]: Scholarships
+        - list [ref=e53]:
+          - listitem [ref=e54]:
+            - link "Visit our Facebook page" [ref=e55] [cursor=pointer]:
+              - /url: https://www.facebook.com/ASTARSG/
+              - generic [ref=e56]: Opens in a new tab.
+              - img [ref=e57]
+          - listitem [ref=e59]:
+            - link "Follow us on LinkedIn" [ref=e60] [cursor=pointer]:
+              - /url: https://www.linkedin.com/company/astarsg/
+              - generic [ref=e61]: Opens in a new tab.
+              - img [ref=e62]
+          - listitem [ref=e64]:
+            - link "Follow us on X" [ref=e65] [cursor=pointer]:
+              - /url: https://x.com/astarsg
+              - generic [ref=e66]: Opens in a new tab.
+              - img [ref=e67]
+          - listitem [ref=e69]:
+            - link "Visit our YouTube channel" [ref=e70] [cursor=pointer]:
+              - /url: https://www.youtube.com/channel/UCcyl37Tw2p4eGnvpuPRFbzQ
+              - generic [ref=e71]: Opens in a new tab.
+              - img [ref=e72]
+          - listitem [ref=e74]:
+            - link "Follow us on Instagram" [ref=e75] [cursor=pointer]:
+              - /url: https://www.instagram.com/astarsg/
+              - generic [ref=e76]: Opens in a new tab.
+              - img [ref=e77]
+      - paragraph [ref=e82]: ©2024, Agency for Science, Technology and Research (A*STAR)

@@ -1,0 +1,20 @@
+A02 exists
+B02 OK  6523 KB <- https://proceedings.neurips.cc/paper_files/paper/2025/file/f503d55f1b711673591c88e943c59695-Paper-Conference.pdf
+C03 OK  30138 KB <- https://arxiv.org/pdf/2509.20400
+
+--- A01 hunt ---
+[https://kkbless.github.io/] Color-Activating
+    ... Removal using Image Bursts Ke Xu , Zheng Dong, Weiwei Xu, Gerhard Hancke, Rynson Lau IEEE TPAMI (to appear) , 2026 [ Paper | Code ] Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis Rongjin Guo, Ke Xu * , Rynson Lau ACM TOG (Proc. ACM SIGGRAPH Asia, condi...
+    links: []
+[https://kkbless.github.io/] Noise Patches
+    ...age Bursts Ke Xu , Zheng Dong, Weiwei Xu, Gerhard Hancke, Rynson Lau IEEE TPAMI (to appear) , 2026 [ Paper | Code ] Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis Rongjin Guo, Ke Xu * , Rynson Lau ACM TOG (Proc. ACM SIGGRAPH Asia, conditionally accepted...
+    links: []
+[https://kkbless.github.io/] Steering Diffusion
+    ...font size="3">Reflective Flare Removal using Image Bursts Ke Xu , Zheng Dong, Weiwei Xu, Gerhard Hancke, Rynson Lau IEEE TPAMI (to appear) , 2026 [ Paper | Code ] Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis Rongjin Guo, Ke Xu * , Rynson Lau ACM TOG (...
+    links: []
+[https://www.realtimerendering.com/kesen/siga2025Papers.htm] ERR <HTTPError 403: 'Forbidden'>
+[https://www.realtimerendering.com/kesen/siga2026Papers.htm] ERR <HTTPError 403: 'Forbidden'>
+
+--- C10 hunt ---
+bitstreams: ['/bitstreams/e13d7bfb-e10a-43c3-8171-d1277527e426/download', '/bitstreams/c7c9209c-832a-4aa9-aa0f-d8a481998686/download']
+C10 FAIL not-pdf (text/html; charset=utf-8, 347170 bytes) <- https://diglib.eg.org/bitstreams/e13d7bfb-e10a-43c3-8171-d1277527e426/download

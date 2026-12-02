@@ -1,0 +1,833 @@
+Published in Transactions on Machine Learning Research (01/2024)
+DINOv2: Learning Robust Visual Features
+without Supervision
+Maxime Oquab∗∗, Timothée Darcet∗∗, Théo Moutakanni∗∗,
+Huy V. Vo∗, Marc Szafraniec∗, Vasil Khalidov∗, Pierre Fernandez, Daniel Haziza,
+Francisco Massa, Alaaeldin El-Nouby, Mahmoud Assran, Nicolas Ballas, Wojciech Galuba,
+Russell Howes, Po-Yao Huang, Shang-Wen Li, Ishan Misra, Michael Rabbat,
+Vasu Sharma, Gabriel Synnaeve, Hu Xu, Hervé Jegou, Julien Mairal1,
+Patrick Labatut∗, Armand Joulin∗, Piotr Bojanowski∗
+Meta AI Research 1Inria
+∗core team ∗∗equal contribution
+Reviewed on OpenReview: https://openreview.net/forum?id=a68SUt6zFt
+Abstract
+The recent breakthroughs in natural language processing for model pretraining on large
+quantities of data have opened the way for similar foundation models in computer vision.
+These models could greatly simplify the use of images in any system by producing general-
+purposevisualfeatures,i.e.,featuresthatworkacrossimagedistributionsandtaskswithout
+finetuning. This work shows that existing pretraining methods, especially self-supervised
+methods, can produce such features if trained on enough curated data from diverse sources.
+We revisit existing approaches and combine different techniques to scale our pretraining in
+terms of data and model size. Most of the technical contributions aim at accelerating and
+stabilizingthetrainingatscale. Intermsofdata,weproposeanautomaticpipelinetobuild
+adedicated,diverse,andcuratedimagedatasetinsteadofuncurateddata,astypicallydone
+in the self-supervised literature. In terms of models, we train a ViT model (Dosovitskiy
+et al., 2021) with 1B parameters and distill it into a series of smaller models that surpass
+the best available general-purpose features, OpenCLIP (Ilharco et al., 2021) on most of the
+benchmarks at image and pixel levels.
+1 Introduction
+Learning task-agnostic pretrained representations have become the standard in Natural Language Process-
+ing (NLP) (Radford et al., 2019; Raffel et al., 2020; Chowdhery et al., 2022; Hoffmann et al., 2022; Touvron
+et al., 2023). One can use these features “as they are”, i.e., without fine-tuning, and achieve performances
+ondownstreamtasksthataresignificantlybetterthanthoseproducedbytask-specificmodels(Brownetal.,
+2020). This success has been fueled by pretraining on large quantities of raw text using pretext objectives,
+such as language modeling (Radford et al., 2017) or word vectors (Devlin et al., 2019), that require no
+supervision.
+Following this paradigm shift in NLP, we expect similar “foundation” models to appear in computer vi-
+sion (Bommasani et al., 2021). These models should generate visual features that work out of the box on
+anytask, bothattheimagelevel, e.g., imageclassification, andpixellevel, e.g., segmentation. Mostpromis-
+ing efforts towards these foundation models focus on text-guided pretraining, i.e., using a form of textual
+supervision to guide the training of the features (Joulin et al., 2016; Mahajan et al., 2018; Radford et al.,
+AlltheauthorsareaffiliatedtoMeta,exceptJulienMairalwhoisaffiliatedtoInria. TimothéeDarcetandPierreFernandez
+have a co-affiliation with Inria. Théo Moutakanni has a co-affiliation with Université Paris Saclay. Alaaeldin El-Nouby has a
+co-affiliationwithInriaandENS-PSL.Correspondence: {qas,timdarcet,theomoutakanni,ajoulin,bojanowski}@meta.com
+1
+4202
+beF
+2
+]VC.sc[
+2v39170.4032:viXra
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+Figure 1: Visualization of the first PCA components. We compute a PCA between the patches of the
+imagesfromthesamecolumn(a,b,candd)andshowtheirfirst3components. Eachcomponentismatched
+to a different color channel. Same parts are matched between related images despite changes of pose, style
+or even objects. Background is removed by thresholding the first PCA component.
+2021). This form of text-guided pretraining limits the information that can be retained about the image
+since captions only approximate the rich information in images, and complex pixel-level information may
+notsurfacewiththissupervision. Furthermore,theseimageencodersrequirealignedtext-imagecorporaand
+hence, do not offer the flexibility of their text counterparts, that is, to learn from raw data alone.
+An alternative to text-guided pretraining is self-supervised learning (Caron et al., 2018; Chen et al., 2020;
+He et al., 2022) where features are learned from images alone. These approaches are conceptually closer to
+pretext tasks such as language modeling and can capture information at the image and pixel level (Caron
+etal.,2021). Additionally, thefeaturesoutputbyself-supervisedmodelshavebeenshowntoexhibitvarious
+useful properties, and have enabled enabled a wide variety of applications (Amir et al., 2022; Tumanyan
+etal.,2022;Ofri-Amaretal.,2023;Hamiltonetal.,2022). However,despitetheirpotentialtolearngeneral-
+purposefeatures,mostoftheadvancesinself-supervisedlearningweremadeinthecontextofpretrainingon
+a small curated dataset, ImageNet-1k (Russakovsky et al., 2015). Some efforts on scaling these approaches
+beyondImageNet-1khavebeenattempted(Caronetal.,2019;Goyaletal.,2021;2022a),buttheyfocusedon
+uncurateddatasets,whichtypicallyleadtoasignificantdropinthequalityofthefeatures. Thisisexplained
+by the lack of control over the data quality and diversity, which are essential to produce good features.
+Inthiswork,weexploreifself-supervisedlearninghasthepotentialtolearngeneral-purposevisualfeaturesif
+pretrained on a large quantity of curated data. We revisit existing discriminative self-supervised approaches
+that learn features at both the image and patch level, such as iBOT (Zhou et al., 2022a), and we reconsider
+someoftheirdesignchoicesunderthelensofalargerdataset. Mostofourtechnicalcontributionsaretailored
+toward stabilizing and accelerating discriminative self-supervised learning when scaling in model and data
+sizes. These improvements make our approach around 2× faster and require 3× less memory than similar
+discriminative self-supervised methods, allowing us to leverage longer training with larger batch sizes.
+Regarding pretraining data, we have built an automatic pipeline to filter and rebalance datasets from an
+extensive collection of uncurated images. This pipeline is inspired by pipelines used in NLP (Wenzek et al.,
+2020), where data similarities are used instead of external metadata and do not require manual annotation.
+A major difficulty when dealing with images in the wild is to rebalance concepts and avoid overfitting on a
+few dominant modes. In this work, a naive clustering approach works reasonably well to resolve this issue.
+We gathered a small but diverse corpus of 142M images to validate our approach.
+2
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+87
+84
+81
+78
+75
+1010 1011 1012
+flops
+ycaruccA
+Inet-1k
+64
+56
+48
+40
+1010 1011 1012
+flops
+UoIm
+Segmentation
+1.8
+1.5
+1.2
+0.9
+1010 1011 1012
+flops
+ESM-R
+Monocular Depth
+92
+88
+84
+80
+1010 1011 1012
+flops
+ycaruccA
+Classification
+80
+72
+64
+56
+48
+1010 1011 1012
+flops
+ycaruccA
+Finegrained Classification
+75
+60
+45
+30
+1010 1011 1012
+flops
+PAm
+Instance Retrieval
+80
+70
+60
+50
+40
+1010 1011 1012
+flops
+ycaruccA
+ImageNet-{A,R,Sketch}
+70
+65
+60
+55
+50
+1010 1011 1012
+flops
+ycaruccA
+Video Understanding
+SSL
+WSL
+DINOv2
+Figure 2: Evolution of performance when scaling in parameters. We show performance on eight
+types of vision tasks, as presented in Sec. 7, and average metrics with each type. Features are extracted
+from our self-supervised encoders, DINOv2 (dark blue), and we compare them with self-supervised methods
+(pale orange), as well as weakly-supervised methods (dark pink). We report the best-performing weakly-
+supervised model’s performance as a dashed horizontal line. Our family of models drastically improves over
+the previous state of the art in self-supervised learning and reaches performance comparable with weakly-
+supervised features. See Sec. 7 for a detailed analysis.
+Finally, we provide a variety of pretrained visual models, called DINOv2, trained with different Vision
+Transformers (ViT) (Dosovitskiy et al., 2016) architectures on our data. We release all the models and
+the code to retrain DINOv2 on any data. We validate the quality of DINOv2 on various computer vision
+benchmarksatbothimageandpixellevelsaswescalethem,assummarizedinFig.2. Weconcludethatself-
+supervisedpretrainingaloneisagoodcandidateforlearningtransferablefrozenfeaturesthatarecompetitive
+with the best openly available weakly-supervised models.
+2 Related Work
+Intra-image self-supervised training. Afirstfamilyofself-supervisedmethodsfocusesonpretexttasks
+built from the image, i.e., extracting a signal from the image to be predicted from the rest of the image.
+This idea has become prevalent with the work of Doersch et al. (2015), where they train by predicting the
+context of a given patch. Many other pretext tasks were introduced based on, for example, re-colorizing
+images (Zhang et al., 2016), predicting transformations (Gidaris et al., 2018), inpainting (Pathak et al.,
+2016) or patch re-ordering (Noroozi & Favaro, 2016; Misra & Maaten, 2020). Recently, the emergence of
+patch-based architectures, like ViTs, has led to a revisit of inpainting for pre-training (He et al., 2022; Bao
+et al., 2021; El-Nouby et al., 2021), potentially in feature space (Assran et al., 2023; Baevski et al., 2022).
+Ofparticularinterest,Heetal.(2022)showthatamaskedauto-encoder(MAE)learnsfeaturesthatprovide
+substantial improvements when finetuned on downstream tasks. This property of MAEs has been further
+validated on video (Tong et al., 2022), audio (Xu et al., 2022), and across other modalities (Girdhar et al.,
+2023). However, their features require supervised finetuning, while our features perform well out of the box.
+Discriminativeself-supervisedlearning. Thesecondlineofwork,closertoours,isusingdiscriminative
+signals between images or groups of images to learn features. This family of methods has roots in early
+deep learning work (Hadsell et al., 2006) but became popular with the emergence of instance classification
+methods (Dosovitskiy et al., 2016; Bojanowski & Joulin, 2017; Wu et al., 2018). Several improvements
+3
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+Uncurated Data
+Augmented Curated Data
+Curated Data Embedding Deduplication Retrieval
+Figure 3: Overview of our data processing pipeline. Images from curated and uncurated data sources
+are first mapped to embeddings. Uncurated images are then deduplicated before being matched to curated
+images. The resulting combination augments the initial dataset through a self-supervised retrieval system.
+were made based either on instance-level objectives (Hénaff et al., 2019; He et al., 2020; Chen & He, 2021;
+Chen et al., 2020; Grill et al., 2020; Caron et al., 2021) or clustering (Caron et al., 2018; Asano et al.,
+2020; Caron et al., 2020). These methods provide performant frozen features on standard benchmarks like
+ImageNet (Russakovsky et al., 2015), but they are hard to scale to larger model sizes (Chen et al., 2021). In
+thiswork,werevisitthetrainingoftheseapproachesinthecontextoflargepretrainingdatasetsandmodels.
+In particular, we build on top of Zhou et al. (2022a) that we find particularly suited for scaling.
+Scaling self-supervised pretraining. A growing body of work has focused on the scaling abilities of
+self-supervised learning in terms of data and model size (Caron et al., 2019; Goyal et al., 2019; Tian et al.,
+2021; Goyal et al., 2022a). Most of these works use large quantities of uncurated data to train models
+without supervision. They show evidence that discriminative methods scale with data, but because of the
+poorqualityofthepretrainingdata,mostoftheresultsareobtainedbyfinetuningthefeatures. Ofparticular
+interest, Goyal et al. (2021) have also shown that these methods benefit from scaling in model size given
+enough pretrained data. This line of work questions the ability of self-supervised methods to work on any
+data while we focus on producing the best pretrained encoders.
+Automaticdatacuration. Ourdatasetconstructionborrowsfromtheimageretrievalcommunity(Wein-
+zaepfeletal.,2021;Radenovićetal.,2018b;Bermanetal.,2019;Douzeetal.,2009;Toliasetal.,2016;Revaud
+etal.,2019). Inparticular,theuseofretrievaltoaugmentthetrainingsethasbeenstudiedinthecontextof
+semi-supervised learning (Yalniz et al., 2019). Similarly, others have used hashtags or other metadata (Ma-
+hajan et al., 2018; Radford et al., 2021) or pretrained vision encoders (Schuhmann et al., 2021; 2022) to
+filter uncurated datasets. Unlike these works, we use no pretrained encoders, metadata nor supervision
+to filter images and leverage visual similarity between images. Our approach is inspired by text curation
+pipelines (Wenzek et al., 2020), where a language model is trained on Wikipedia to score texts extracted
+from an uncurated source.
+3 Data Processing
+WeassembleourcuratedLVD-142Mdatasetbyretrieving, fromalargepoolofuncurateddata, imagesthat
+are close to those in several curated datasets. We describe below the main components in our data pipeline
+including the curated/uncurated data sources, the image deduplication step and the retrieval system. Our
+pipeline does not require any metadata or text and directly works with images, as shown in Fig. 3. We refer
+the reader to appendix A for more details on our approach.
+Data sources. Our selection of curated datasets is detailed in the appendix (Table 15) and contains
+ImageNet-22k, the train split of ImageNet-1k, Google Landmarks and several fine-grained datasets. For the
+4
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+uncurated data source, we collect a raw unfiltered dataset of images from a publicly available repository of
+crawled web data. From each web page in the repository, we extract URL links of images from <img> tags.
+We discard URLs that are unsafe or restricted by domains, and post-process the downloaded images (PCA
+hash deduplication, NSFW filtering, and blurring identifiable faces). This results in 1.2B unique images.
+Deduplication. We apply the copy detection pipeline of Pizzi et al. (2022) to the uncurated data and
+remove near-duplicate images. This reduces redundancy and increases diversity among images. We also
+removenear-duplicatesofimagescontainedinthetestorvalidationsetofanybenchmarkusedinthiswork.
+Self-supervised image retrieval. We build our curated pretraining dataset by retrieving images from
+our uncurated data source that are close to images in our curated sources. In order to do this, we first
+compute an image embedding using a self-supervised ViT-H/16 network pretrained on ImageNet-22k, and
+use cosine-similarity as a distance measure between images. Then, we perform k-means clustering of the
+uncurated data. Given a query dataset for retrieval, if it is large enough we retrieve N (typically 4) nearest
+neighbors for each query image. If it is small, we sample M images from the cluster corresponding to each
+query image. Although visual inspection seemed to indicate good retrieval quality for N much larger than
+4, this leads to more collisions (images that are nearest-neighbor retrievals of multiple queries). We choose
+N =4 as it provides a good tradeoff in that sense.
+Implementation Details. The deduplication and retrieval stages of our pipeline rely on the Faiss li-
+brary (Johnson et al., 2019) to efficiently index and compute batch searches of nearest embeddings. In
+particular,weheavilyleverageitssupportforGPU-acceleratedindices,usinginvertedfileindiceswithprod-
+uct quantization codes (Jegou et al., 2010). The whole processing is distributed on a compute cluster of 20
+nodes equipped with 8 V100-32GB GPUs and takes less than two days to produce the LVD-142M dataset.
+4 Discriminative Self-supervised Pre-training
+We learn our features with a discriminative self-supervised method that can be seen as a combination of
+DINOandiBOTlosseswiththecenteringofSwAV(Caronetal.,2020). Wealsoaddaregularizertospread
+featuresandashorthigh-resolutiontrainingphase. Werapidlyintroduceeachoftheseapproaches,butmore
+details can be found in the related papers, or in our open-sourced code.
+• Image-level objective (Caron et al., 2021). We consider the cross-entropy loss between the
+features extracted from a student and a teacher network. Both features are coming from the class
+token of a ViT, obtained from different crops of the same image. We pass the student class token
+through the student DINO head. This head is an MLP model outputting a vector of scores, that
+we call "prototype scores". We then apply a softmax to obtain p . Similarly, we apply the teacher
+s
+DINO head to the teacher class token to obtain teacher prototype scores. We then apply a softmax
+followed by a centering with moving average (or a Sinkhorn-Knopp centering as detailed thereafter)
+to obtain p . The DINO loss term corresponds to:
+t
+X
+L =− p logp
+DINO t s
+We learn the parameters of the student and build the teacher head with an exponential moving
+average of past iterates (He et al., 2020).
+• Patch-level objective (Zhou et al., 2022a). We randomly mask some of the input patches
+given to the student, but not to the teacher. We then apply the student iBOT head to the student
+mask tokens. Similarly, we apply the teacher iBOT head to the (visible) teacher patch tokens
+corresponding to the ones masked in the student. We then apply the softmax and centering steps
+as above, and obtain the iBOT loss term:
+X
+L =− p logp
+iBOT ti si
+i
+5
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+, where i are patch indices for masked tokens. Similarly to above, we learn the parameters of the
+student, and build the teacher head through exponential moving average.
+• Untying head weights between both objectives. Both the DINO and the iBOT loss use a
+learnable MLP projection head. It is applied to the output tokens and the loss is compute atop. In
+Zhou et al. (2022a), an ablation study shows that sharing parameters between the DINO and iBOT
+headsleadstobetterperformance. Atscale, weobservedthattheoppositeistrue, andwetherefore
+use two separate heads in all our experiments.
+• Sinkhorn-Knopp centering (Caron et al., 2020). Ruanetal.(2023)recommendtoreplacethe
+teachersoftmax-centeringstepofDINOandiBotbytheSinkhorn-Knopp(SK)batchnormalization
+of SwAV (Caron et al., 2020). We run the Sinkhorn-Knopp algorithm steps for 3 iterations. For the
+student, we apply the softmax normalization.
+• KoLeo regularizer (Sablayrolles et al., 2019). The KoLeo regularizer derives from the
+Kozachenko-Leonenkodifferentialentropyestimator(see Beirlantetal.(1997);Delattre&Fournier
+(2017)) and encourages a uniform span of the features within a batch. Given a set of n vectors
+(x ,...,x ), it is defined as
+1 n
+1 n
+X
+L =− log(d ),
+koleo n n,i
+i=1
+where d =min ∥x −x ∥ is the minimum distance between x and any other point within the
+n,i j̸=i i j i
+batch. We also ℓ -normalize the features before computing this regularizer.
+2
+• Adapting the resolution (Touvron et al., 2019). Increasing image resolution is key to pixel-
+level downstream tasks such as segmentation or detection, where small objects disappear at low
+resolutions. However, training at high resolution is time and memory demanding, and instead, we
+increasetheresolutionofimagesto518×518duringashortperiodattheendofpretraining. Thisis
+also similar to UniViT training from Likhomanenko et al. (2021) and FlexiViT training from Beyer
+et al. (2023).
+5 Efficient implementation
+We consider several improvements to train models at a larger scale. We train models on A100 GPUs using
+PyTorch 2.0. The code and pretrained models are made available under Apache 2.0 license 1. The details of
+ourmodelsareintheappendix,Table17. Withthesamehardware,comparedtotheiBOTimplementation,
+the DINOv2 code runs around 2× faster using only 1/3 of the memory.
+Fast and memory-efficient attention. We implemented our own version of FlashAttention (Dao et al.,
+2022) to improve memory usage and speed on the self-attention layers. Our version is on par with or
+better than the original on all cases considered, while covering more use-cases and hardware. Due to the
+GPU hardware specifics, the efficiency is best when the embedding dimension per head is a multiple of
+64, and the matrix operations are even better when the full embedding dimension is a multiple of 256.
+As a consequence, our ViT-g architecture slightly differs from the architecture proposed by Zhai et al.
+(2022) in order to maximize compute efficiency, and we use an embedding dimension of 1536 with 24 heads
+(64 dim/head), rather than 1408 with 16 heads (88 dim/head). Our experiments did not show significant
+differences in final accuracy, and our ViT-g backbone counts 1.1B parameters.
+Sequence packing. The DINO algorithm requires forwarding both large crops (at resolution 224) and
+small crops (resolution 98). When split into patches, these two groups are represented by token sequences
+of different lengths and cannot be forwarded together. In order to accelerate training, we use a trick called
+"sequence packing," which originates from NLP (Krell et al., 2022). The idea is simple: we concatenate the
+1https://github.com/facebookresearch/dinov2
+6
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+sequences we must forward through the transformers into a single long sequence. We pass this sequence
+through the transformer blocks as usual. However, a block-diagonal mask is applied to the self-attention
+matrixinattentionlayers,preventingattentionbetweendifferentsequences. Thisway,theforwardisstrictly
+equivalent to forwarding each sequence separately. This trick gives us significant compute efficiency gains
+compared to using separate forward and backward passes, as in prior implementations. The lower-level
+components of our setup are available in the xFormers library2 (Lefaudeux et al. (2022)).
+Efficient stochastic depth. We implement an improved version of stochastic depth (Huang et al., 2016)
+thatskipsthecomputationofthedroppedresidualsratherthanmaskingtheresult. Thissavesmemoryand
+compute in proportion approximately equal to the drop rate, thanks to specific fused kernels. With high
+drop rates (d = 40% in this work), this allows a drastic improvement in compute efficiency and memory
+usage. The implementation consists of randomly shuffling the B samples over the batch dimension, and
+slicing the first (1−d)×B samples for the computations in the block.
+Fully-Sharded Data Parallel (FSDP). Minimizing our objective with the AdamW optimizer requires
+4modelreplicasinfloat32precision–student, teacher, optimizerfirstmoments, optimizersecondmoments.
+This sums to 16 GB of memory for a billion-parameter model such as our ViT-g. In order to reduce this
+memory footprint per GPU, we split the model replicas across GPUs, i.e., sharding 16 GB across GPUs
+using the PyTorch implementation of FSDP. Consequently, the modelsize is not bounded by the memory of
+a single GPU but by the total sum of GPU memory across compute nodes. The Pytorch implementation of
+FSDPbringsasecondadvantage,whichistosaveonthecross-GPUcommunicationcosts: theweightshards
+arestoredinfloat32precisionasrequiredbytheoptimizer, butbroadcastingweightsandreducinggradients
+is done in float16 precision for the backbone (MLP heads gradients are reduced in float32 to avoid training
+instabilities). This leads to approximately 50% reduction in communication costs compared to the float32
+gradient all-reduce operation used in DistributedDataParallel (DDP), which is used in other self-supervised
+pretraining methods (Caron et al., 2021; Zhou et al., 2022a). As a consequence, the training procedure
+scales more efficiently than DDP with float16 autocast when scaling the number of GPU nodes. Overall,
+Pytorch-FSDP mixed-precision is superior to DDP with autocast in virtually all cases we encountered.
+Modeldistillation. Mostofourtechnicalimprovementstothetrainingloopaimatimprovingthetraining
+of large models over large quantities of data. For smaller models, we distill them from our largest model,
+the ViT-g, instead of training them from scratch. Knowledge distillation (Hinton et al., 2014) aims at
+reproducing the output of a large model with a smaller model by minimizing some distance between both
+outputs for a set of given inputs. Since our objective function is a form of distillation from the teacher
+network to the student network, we leverage the same training loop with a few exceptions: we use a larger
+model as a frozen teacher, keep a spare EMA of the student that we use as our final model, remove the
+masking and stochastic depth, and, apply the iBOT loss on the two global crops. In our ablations, we
+observe that this approach achieves better performance than training from scratch, even for a ViT-L. Our
+distillation method ends up close to the one described by Duval et al. (2023), except we do not modify the
+loss terms for distillation and evaluate the EMA of the student.
+6 Ablation Studies
+We present a set of ablations to empirically validate different components of our pipeline: the technical
+modifications described in Sec. 4, the pretraining data and the impact of model distillation. We consider
+various downstream tasks that are described in Sec. 7.
+6.1 Improved Training Recipe
+Our approach improves over the iBOT method by combining it with several existing components described
+in Sec. 4. To evaluate their importance, we train multiple models where we successively add components to
+a baseline iBOT model. We report the Top-1 accuracy on the validation set of ImageNet-1k with a k-NN
+2https://github.com/facebookresearch/xformers
+7
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+INet-1k k-NN INet-1k linear
+iBOT 72.9 82.3
++(our reproduction) 74.5 83.2
+↑1.6 ↑0.9
++LayerScale, Stochastic Depth 75.4 82.0
+↑0.9 ↓1.2
++128k prototypes 76.6 81.9
+↑1.2 ↓0.1
++KoLeo 78.9 82.5
+↑2.3 ↑0.6
++SwiGLU FFN 78.7 83.1
+↓0.2 ↑0.6
++Patch size 14 78.9 83.5
+↑0.2 ↑0.4
++Teacher momentum 0.994 79.4 83.6
+↑0.5 ↑0.1
++Tweak warmup schedules 80.5 83.8
+↑1.1 ↑0.2
++Batch size 3k 81.7 84.7
+↑1.2 ↑0.9
++Sinkhorn-Knopp 81.7 84.7
+= =
++Untying heads = DINOv2 82.0 84.5
+↑0.3 ↓0.2
+Table 1: Ablation study of the training differences between iBOT and DINOv2. We optimize
+for k-NN performance, as in our experience, the linear probe performance is lower-bounded by the k-NN
+performance. Some modifications, like LayerScale and a high Stochastic Depth (rate=0.4), incur a decrease
+in linear probe performance, but have the benefits of increasing the stability of training by avoiding NaN
+loss values during training (Touvron et al., 2022). Overall, these modifications allowed for the next set of
+improvements to be added. Experiments are run using the ViT-Large architecture on ImageNet-22k.
+Training Data INet-1k Im-A ADE-20k Oxford-M iNat2018 iNat2021 Places205
+INet-22k 85.9 73.5 46.6 62.5 81.1 85.6 67.0
+INet-22k \ INet-1k 85.3 70.3 46.2 58.7 80.1 85.1 66.5
+Uncurated data 83.3 59.4 48.5 54.3 68.0 76.4 67.2
+LVD-142M 85.8 73.9 47.7 64.6 82.3 86.4 67.6
+Table 2: Ablation of the source of pretraining data. We compare the INet-22k dataset that was
+used in iBOT to our dataset, LVD-142M. Each model is trained for the same number of iterations, that is
+smaller than in our final run, without high-resolution adaptation. Pretraining on LVD-142M maintains the
+performance over INet-1k while leading to models that perform better in other domains.
+and a linear probe in Table 1. Generally, we observe that each component improves the performance on
+either k-NN or linear probing and even both in most cases. Only LayerScale and Stochastic Depth incur a
+performance drop in linear probing but significantly improve the training stability in our experience.
+6.2 Pretraining Data Source
+The quality of features is directly related to the quality of the pretraining data. In this experiment, we
+probe the impact of LVD-142M compared to ImageNet-22k, a commonly used pretraining dataset, or using
+directly raw and uncurated data. For the uncurated dataset, we randomly sample 142 million images from
+thesamedatasourceasLVD-142M.WetrainaViT-g/14oneachdatasetforthesamenumberofiterations.
+We also include a variant of ImageNet-22k obtained by removing the synsets of ImageNet-1k (INet-22k \
+INet-1k) for completeness. We report the comparisons in Table 2.
+The most salient observation is that training on a curated set of images works better on most benchmarks
+than training on uncurated data. This confirms the benefit of curating data, even in the case of self-
+supervised pretraining. When compared with models trained on ImageNet-22k, training on LVD-142M is
+also superior on all the benchmarks but ImageNet-1k. This confirms that training on a more diverse set of
+images improves the quality of the features in domains that are not covered by ImageNet-22k. We also see
+that training on our curated data increases the performances on domains that are not used for the curation
+process(INaturalist2018,2021andPlaces205),provingthatscaleanddiversitycanbenefitunseendomains.
+8
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+ImageNet-1k ImageNet-V2 ImageNet-Sketch Food101 Cars AmsterTime Oxford-H
+86 78 90 40
+60
+94 40
+85 76
+I L N V e D t- 1 2 4 2 2 k M 50 92 80 35 20
+84 74
+L H g L H g L H g L H g L H g L H g L H g
+Figure 4: Model scale versus data scale. Evolution of performance as a function of model size for
+two different pretraining datasets: ImageNet-22k (14M images) and LVD-142M (142M images). The ViT-g
+trained on LVD-142M surpasses the ViT-g trained on ImageNet-22k on most benchmarks.
+KoLeo INet-1k Im-A ADE-20k Oxford-M MIM INet-1k Im-A ADE-20k Oxford-M
+✕ 85.3 70.6 47.2 55.6 ✕ 85.3 72.0 44.2 64.3
+✓ 85.8 72.8 47.1 63.9 ✓ 85.8 72.8 47.1 63.9
+(a) Koleo loss (b) MIM objective in iBOT
+Table 3: (a) Effect of the KoLeo loss term. (b) Effect of the iBOT Masked Image Modeling (MIM) loss
+term. Evaluation performed on ImageNet-{1k,A} (classification with linear probe, accuracy %), ADE-20k
+(segmentation with linear layer, mIoU) and Oxford-M (image retrieval, mAP). Each model is trained on the
+samenumberofiterations,thatissmallerthanourfinalrun. TheKoLeolosstermimprovesnearest-neighbor
+search tasks (e.g. retrieval), and the MIM loss improves patch-level tasks (e.g. segmentation).
+Overall, the conclusion of this ablation is that our dataset provides a good balance of different types of
+images that leads to the best performance overall.
+6.3 Model Size and Data
+WequantifytheimportanceofscalingdatawiththemodelsizeinFig.4. Asthesizeofmodelsgrow,training
+on LVD-142M becomes more beneficial than training on ImageNet-22k. For instance, a ViT-g trained on
+LVD-142MmatchestheperformanceonImageNet-1kofamodeltrainedonImageNet-22kwhilesignificantly
+outperforming it on the other benchmarks.
+6.4 Loss Components
+We validated the proposed technical improvements in Sec. 6.1 by adding them incrementally. This section
+analyzes the performance hit observed if we ablate specific loss terms, starting from our best-performing
+model. We ablate the importance of the KoLeo loss and the impact of the masked image modeling term.
+For both, we report performance on ImageNet-1k using a linear classifier, ADE-20k segmentation using a
+linear classifier, and nearest-neighbor image retrieval on Oxford-M. Table 3a shows the impact of using the
+KoLeo loss. We see that the instance retrieval performance improves by more than 8%, confirming that this
+term helps spread features in the output space. At the same time, the other metrics do not suffer from this
+regularization. In Table 3b, we show the impact of using the masked image modeling term from iBOT. This
+term is critical for dense prediction tasks, leading to almost 3% performance improvement.
+6.5 Impact of Knowledge Distillation
+Forsmallarchitectures,wedistilllargermodelsinsteadoftrainingthemfromscratch. Weusethedistillation
+procedure described in Sec. 5. We evaluate the effectiveness of this approach by comparing a ViT-L/14
+trained from scratch with one distilled from a ViT-g/14 over 12 benchmarks in Fig. 5. We also report the
+performance of the ViT-g/14 used for distillation as a topline. The distilled model outperforms the one
+trained from scratch on all 12 benchmarks, validating our pretraining approach for small models.
+9
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+INet-1k
+iNat18
+iNat21 Cars
+Places
+205
+Food
+H-drofxO
+ViT-L/14 Scratch
+ViT-L/14 Distill
+81.6 ViT-g/14 Scratch
+85.7 91.4 Arch Method INet-1k Segm. Depth↓ Classif.
+85.1 80.4 90.1 ViT-g/14 Scratch 86.5 73.4 1.00 92.1
+67.5 94.7
+67.3 83.177.881.8 94.3 ViT-L/14 Scratch 84.5 72.2 1.10 90.2
+66.0 92.8 ViT-L/14 Distill 86.3 73.3 1.08 91.2
+52.6 52.1 47.7 84.5 86.3 86.5
+77.6 0.345
+82.7
+61.768.12.57 0.333 Arch Method Finegr. Retriev. ARSketch Video
+Paris-H 84.4 71.3 74.1 2.5 0.298
+N
+Y
+Ud V
+V
+i
+i
+T
+T
+-
+-
+g
+L
+/
+/
+1
+1
+4
+4
+S
+S
+c
+c
+r
+r
+a
+a
+t
+t
+c
+c
+h
+h
+7
+7
+8
+5
+.
+.
+3
+8
+7
+7
+5
+1
+.
+.
+2
+3
+7
+6
+7
+9
+.
+.
+0
+5
+6
+6
+9
+7
+.
+.
+3
+3
+75.9 2.35 ViT-L/14 Distill 77.6 76.3 74.5 67.5
+78.8
+INet-A Kitti
+INet-R
+(a) Comparison on individual metrics (b) Averaged metrics on 8 vision tasks
+Figure 5: Effectiveness of knowledge distillation. Comparison between a ViT-L trained from scratch
+or distilled from DINOv2 using ViT-g/14. For reference, we also report the performance of the ViT-g/14
+teacher. We show that a ViT-L model distilled from a frozen ViT-g outperforms a the same model trained
+from scratch on all benchmarks, sometimes even outperforming the distillation target.
+84
+83
+82
+81
+80
+79
+78
+224 336 512 640 768
+resolution
+ycaruccA
+ImageNet-1k
+47
+45
+43
+41
+39
+224 336 512 640 768
+resolution
+UoIm
+ADE-20K
+224
+416
+224 416
+Figure6: Role of resolution. PerformanceofViT-L/16trainedonImageNet-1katfixedresolution(“224”
+and“416”)ortrainedat224then416forashortduration(“224→416”). Wetrainlinearclassifiersontopof
+frozen features at different resolutions and report Top-1 accuracy on ImageNet and mIoU on ADE-20k. We
+observe that performing SSL training at high resolution for a short duration achieve behavior and results
+close to training at the same high resolution for the full training, at a fraction of the cost.
+6.6 Impact of Resolution
+We measure the impact of changing the resolution during the pretraining on the performance of image and
+patch-level features. We consider models trained from scratch using a fixed resolution of either 224×224 or
+416×416,andamodeltrainedfromscratchat224×224,thenresumedfor10kmoreiterationsat416×416.
+High-resolution training is compute-intensive, so we conduct this ablation on a small setup: a ViT-L/16
+trained on ImageNet1k. In Fig. 6, we report the performance of a linear probe on ImageNet-1k and ADE-
+20k, evaluated at various resolutions. The model trained on high-resolution images performs best across
+resolutions, but this comes at a high cost: training at 416 is approximately 3× more compute-intensive
+thantraining at 224. Onthe otherhand, trainingat highresolution foronly 10kiterations atthe endof the
+training is almost as good and only requiring a fraction of the compute. As a consequence, we include this
+step at the end of the training rather than training at a high resolution from scratch.
+10
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+7 Results
+In this section, we present the empirical evaluation of our models on many image understanding tasks. We
+evaluate both global and local image representations, on category and instance-level recognition, semantic
+segmentation, monocular depth prediction, and action recognition. We detail the list of benchmarks in
+Appendix C. The goal of this evaluation is twofold. First, we show that our self-supervised features outper-
+form the current state of the art by a very large margin. Second, we show that they match, or surpass the
+performance of weakly-supervised ones on a substantial number of tasks.
+Baselines. Inourcomparisons,weusetwokindsofmodelsasbaselines. Wecomparetothebestperforming
+self-supervised models that are openly available. First, we run our evaluations for MAE (He et al., 2022),
+DINO (Caron et al., 2021), SEERv2 (Goyal et al., 2022a), MSN (Assran et al., 2022), EsViT (Li et al.,
+2022a), Mugs (Zhou et al., 2022b) and iBOT (Zhou et al., 2022a). When several architectural variants were
+proposed for a given method, we report results for the one that leads to best top-1 accuracy on ImageNet-
+1k. Second, we report performance of open-source weakly-supervised models such as CLIP (Radford et al.,
+2021),OpenCLIP(Ilharcoetal.,2021;Chertietal.,2023),andSWAG(Singhetal.,2022). Whenevaluating
+models on ImageNet-1k, we report the performance for each of the aforementioned methods. For all other
+evaluations,wereportthefourbest-performingmodelsamongstSSLones. Also,forreference,wereportthe
+best performing OpenCLIP-G for weakly-supervised ones.
+7.1 ImageNet Classification
+Asafirstevaluation,weprobethequalityoftheholisticimagerepresentationproducedbythemodelonthe
+ImageNet-1k classification dataset. We evaluate the quality of features by training a simple classifier over a
+frozen backbone, and do not perform finetuning of the backbone weights. Following previous work, we use
+a linear model for simplicity, ensuring a reproducible evaluation, despite the fact that classes may not be
+linearly separable. Because most SSL methods were developped using ImageNet-1k validation performance
+as a debugging signal, we also report the top-1 accuracy on ImageNet-ReaL and ImageNet-V2. In order
+to report this additional validation performance, for all models, we run the evaluation with our code. We
+compare our frozen features to the best publicly available SSL features in Table 4, regardless of architecture
+or pretraining data. We see the components proposed in this work lead to a very significant improvement
+(+4.2%) over the previous state of the art (iBOT ViT-L/16 trained on ImageNet-22k) on linear evaluation.
+At the same time, we also see that the performance increase on the alternative test sets is larger for our
+method, indicating stronger generalization. We describe details of our linear evaluation in Appendix B.3.
+How far are we from weakly-supervised models? Wealsowanttovalidatethatourfeaturesarecom-
+petitive with state-of-the-art open-source weakly supervised models. To this end, we compare on ImageNet-
+1k, using the linear evaluation, to three off-the-shelf methods with several architectural variants. For all
+models, we run the linear evaluation using our code, after making sure that our numbers match those re-
+ported in technical reports and papers. We show the result of this evaluation in Table 4. We see that our
+backbone, surpases the performance of OpenCLIP with a ViT-G/14 architecture (+0.3%) and EVA-CLIP
+withaViT-g/14(+0.1%). Atthesametime,wealsoobservethatourperformanceontheImageNet-V2test
+set is significantly better (+1.1% versus EVA-CLIP), indicating better generalization. For the remainder of
+this section, we report OpenCLIP-G as a reference for weakly-supervised models.
+Can we finetune the encoders? We question if the ability of our models to produce high quality frozen
+features impact their performance when finetuned with supervision on a specific dataset. While this is not
+core to this paper, this experiment is indicative of whether we have involuntarily specialized our models
+to the setting of linear evaluations of frozen features. To run this sanity check, we apply the finetuning
+pipeline from Touvron et al. (2022), without tweaking hyper-parameters. In Table 5, we show that the
+Top-1 accuracy on the validation set of ImageNet-1k improves by more than +2% when the backbone is
+finetuned. Thisistruebothwhenusingmodelsatresolution224and448. Furthergainscanbeobtainedby
+tuning the hyper-parameters of the finetuning, but this is beyond the goal of this sanity check. Nonetheless,
+our best finetuned performance (88.9%) is only a couple of percent below (−2.2%) the absolute state of the
+11
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+kNN linear
+Method Arch. Data Text sup. val val ReaL V2
+Weakly supervised
+CLIP ViT-L/14 WIT-400M ✓ 79.8 84.3 88.1 75.3
+CLIP ViT-L/14 WIT-400M ✓ 80.5 85.3 88.8 75.8
+336
+SWAG ViT-H/14 IG3.6B ✓ 82.6 85.7 88.7 77.6
+OpenCLIP ViT-H/14 LAION-2B ✓ 81.7 84.4 88.4 75.5
+OpenCLIP ViT-G/14 LAION-2B ✓ 83.2 86.2 89.4 77.2
+EVA-CLIP ViT-g/14 custom∗ ✓ 83.5 86.4 89.3 77.4
+Self-supervised
+MAE ViT-H/14 INet-1k ✕ 49.4 76.6 83.3 64.8
+DINO ViT-S/8 INet-1k ✕ 78.6 79.2 85.5 68.2
+SEERv2 RG10B IG2B ✕ – 79.8 – –
+MSN ViT-L/7 INet-1k ✕ 79.2 80.7 86.0 69.7
+EsViT Swin-B/W=14 INet-1k ✕ 79.4 81.3 87.0 70.4
+Mugs ViT-L/16 INet-1k ✕ 80.2 82.1 86.9 70.8
+iBOT ViT-L/16 INet-22k ✕ 72.9 82.3 87.5 72.4
+ViT-S/14 LVD-142M ✕ 79.0 81.1 86.6 70.9
+ViT-B/14 LVD-142M ✕ 82.1 84.5 88.3 75.1
+DINOv2
+ViT-L/14 LVD-142M ✕ 83.5 86.3 89.5 78.0
+ViT-g/14 LVD-142M ✕ 83.5 86.5 89.6 78.4
+Table4: LinearevaluationonImageNet-1koffrozenpretrainedfeatures. WereportTop-1accuracy
+on the validation set for publicly available models trained on public or private data, and with or without
+text supervision (text sup.). For reference, we also report the kNN performance on the validation set. We
+compare across any possible architectures (Arch.), at resolution 224×224 unless stated otherwise. The
+dataset used for training EVA-CLIP is a custom mixture, see paper for details (Fang et al., 2023).
+arts (91.1%), obtained by Chen et al. (2023a). As DINOv2 leads to features that are strong in both the
+linear and finetuning settings, a strong property of our approach is that finetuning is optional.
+Arch. Res. Linear Finetuned ∆
+224 86.5 88.5 +2.0
+ViT-g/14
+448 86.7 88.9 +2.2
+Table 5: Supervised finetuning on ImageNet-1k. We use the pipeline of Touvron et al. (2022) to
+finetune our encoders on ImageNet-1k at resolutions 224×224 or 448×448. We compare with the accuracy
+obtained with linear probing and observe only modest improvements with fine-tuning: this suggests that
+DINOv2 features already perform well out-of-the-box.
+Robustnessanalysis. Tocomplementourstudy,andprobethegeneralizationofourfeatures,weevaluate
+our ImageNet-1k models trained with linear classification heads on domain generalization benchmarks. We
+use the best performing linear classifier as described above and simply run inference on those benchmarks.
+Please note that most results in the literature are obtained with models that are finetuned end-to-end on
+ImageNet-1k. We show the result of this experiment in Table 6. When comparing with state-of-the-art SSL
+methods, our models shows drastically better robustness (+29.6% on A (Hendrycks et al., 2021b), +22.1%
+on R (Hendrycks et al., 2021a) and +23.0% on Sketch (Wang et al., 2019) compared to iBOT). Our model
+alsoimprovesuponthebestweakly-supervisedmodelonImageNet-AwhilelaggingbehindonRandSketch.
+12
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+Method Arch Data Im-A Im-R Im-C↓ Sketch
+OpenCLIP ViT-G/14 LAION-2B 63.8 87.8 45.3 66.4
+MAE ViT-H/14 INet-1k 10.2 34.4 61.4 21.9
+DINO ViT-B/8 INet-1k 23.9 37.0 56.6 25.5
+iBOT ViT-L/16 INet-22k 41.5 51.0 43.9 38.5
+ViT-S/14 LVD-142M 33.5 53.7 54.4 41.2
+ViT-B/14 LVD-142M 55.1 63.3 42.7 50.6
+DINOv2
+ViT-L/14 LVD-142M 71.3 74.4 31.5 59.3
+ViT-g/14 LVD-142M 75.9 78.8 28.2 62.5
+Table 6: Domain Generalization with a linear probe on top of frozen features at a resolution of 224.
+Higher numbers are better for all benchmarks except Im-C.
+Image classification Video classification
+Feature Arch iNat2018 iNat2021 Places205 K400 UCF-101 SSv2
+OpenCLIP ViT-G/14 73.0 76.0 69.8 78.3 90.7 35.8
+MAE ViT-H/14 31.0 32.3 52.4 54.2 70.6 29.2
+DINO ViT-B/8 59.6 68.3 60.4 64.5 85.0 32.6
+iBOT ViT-L/16 66.3 74.6 64.4 72.6 88.6 38.7
+ViT-S/14 69.0 74.2 62.9 67.8 87.0 33.1
+ViT-B/14 76.4 81.1 66.2 73.2 89.1 34.4
+DINOv2
+ViT-L/14 80.4 85.1 67.3 76.3 90.5 35.6
+ViT-g/14 81.6 85.7 67.5 78.4 91.2 38.3
+Table 7: Linear evaluation on other image and video classification. The image benchmarks contain
+a large quantity of fine-grained examples about objects or scenes. The video benchmarks cover action
+classification and human-object interaction. All the features are frozen with a linear probe on top.
+7.2 Additional Image and Video classification Benchmarks
+In this section we study the generalization of our features on downstream classification benchmarks. We
+consider two sets of evaluations in that context. On one hand, we use large and finegrained datasets such
+as iNaturalist and Places205. On the other, we use the 12 image classification tasks originally proposed
+in SimCLR (Chen et al., 2020). For iNaturalist 2018, iNaturalist 2021, and Places205, we train a linear
+classifierwithdataaugmentationsasinSec.7.1Wereporttop-1accuracyforthosethreedatasetsinTable7.
+Interestingly, our model significantly outperforms OpenCLIP ViT-G/14 on both variants of iNaturalist
+(+8.6% and +9.7% for 2018 and 2021 respectively), and lags slightly behind on Places 205 (−2.3%).
+In a second set of evaluations, we measure the performance of our model on video action recognition even
+though our features were not trained on videos.. We evaluated features on three datasets, namely UCF-
+101 (Soomro et al., 2012), Kinetics-400 (Kay et al., 2017) and Something-Something v2 (Goyal et al., 2017).
+For this evaluation, we pick 8 evenly spaced frames in the video and train a linear classifier on the average
+ofthefeaturesforUCFandK-400. ForSSv2, weoptforconcatenationtoretainmoretemporalinformation
+than with feature averaging. For each dataset, we measure average accuracy and report the results in
+Table 7. We see that amongst self-supervised approaches, our model clearly sets a new state of the art.
+Moreover, our model matches the accuracy of the OpenCLIP features on UCF and Kinetics (+0.1% and
++0.5% respectively) and clearly outperforms them on SSv2 (+2.5%). This is particularly interesting, as
+SSv2 requires a much richer understanding of the video frames.
+Finally, in Table 8, we compare selected frozen features on 12 transfer classification benchmarks initially
+proposed by Chen et al. (2020). This benchmark covers scenes, objects (food, cars, planes), and textures.
+13
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+Feature Arch Avg
+Food C10 C100 SUN Cars Aircr VOC DTD Pets Cal101 Flowers CUB
+OpenCLIP ViT-G/14 94.5 98.7 91.0 84.0 96.1 80.2 89.3 86.0 95.7 98.1 99.5 89.9 91.9
+MAE ViT-H/14 78.4 96.1 83.9 63.9 56.1 63.4 84.3 75.4 89.4 95.9 92.3 57.2 78.0
+DINO ViT-B/8 85.1 97.2 86.9 70.3 76.6 70.6 86.7 79.6 93.2 95.4 97.6 81.7 85.1
+iBOT ViT-L/16 91.0 99.0 92.8 75.6 71.8 72.4 89.0 80.7 87.7 97.5 99.6 82.1 86.6
+ViT-S/14 89.1 97.7 87.5 74.4 81.6 74.0 87.8 80.6 95.1 97.0 99.6 88.1 87.7
+ViT-B/14 92.8 98.7 91.3 77.3 88.2 79.4 88.2 83.3 96.2 96.1 99.6 89.6 90.1
+DINOv2
+ViT-L/14 94.3 99.3 93.4 78.7 90.1 81.5 88.3 84.0 96.6 97.5 99.7 90.5 91.2
+ViT-g/14 94.7 99.5 94.4 78.7 91.4 87.2 89.0 84.5 96.7 97.6 99.7 91.6 92.1
+Table 8: Linear evaluation of frozen features on fine-grained benchmarks. Accuracy on 12 bench-
+markscoveringobjects,scenesandtexturesfollowingtheevaluationprotocolproposedinChenetal.(2020).
+Oxford Paris Met AmsterTime
+Feature Arch M H M H GAP GAP- ACC mAP
+OpenCLIP ViT-G/14 50.7 19.7 79.2 60.2 6.5 23.9 34.4 24.6
+MAE ViT-H/14 11.7 2.2 19.9 4.7 7.5 23.5 30.5 4.2
+DINO ViT-B/8 40.1 13.7 65.3 35.3 17.1 37.7 43.9 24.6
+iBOT ViT-L/16 39.0 12.7 70.7 47.0 25.1 54.8 58.2 26.7
+ViT-S/14 68.8 43.2 84.6 68.5 29.4 54.3 57.7 43.5
+ViT-B/14 72.9 49.5 90.3 78.6 36.7 63.5 66.1 45.6
+DINOv2
+ViT-L/14 75.1 54.0 92.7 83.5 40.0 68.9 71.6 50.0
+ViT-g/14 73.6 52.3 92.1 82.6 36.8 73.6 76.5 46.7
+Table 9: Evaluation of frozen features on instance-level recognition. We consider 4 different bench-
+marks and report their main metrics.
+WereplacetheBirdsnapdatasetwithCUBbecausetheformerwasnotpubliclyavailableinitsentirety. We
+follow the experimental protocol as outlined by Chen et al. (2020), namely training a logistic regression on
+precomputed features. Our model significantly outperforms state-of-the-art SSL models, with most notable
+differences on Stanford Cars (+14.8% versus DINO ViT-B/8) and FGVC Aircraft (+14.8% versus iBOT
+ViT-L/16). Even though these benchmarks favor text-guided pretraining, our features are still competitive
+with OpenCLIP on most classification benchmarks, with the exception of a few datasets, especially SUN
+(−5.3%) and Cars (−4.7%).
+7.3 Instance Recognition
+In this experiment, we probe our model on the task of instance-level recognition using a non-parametric
+approach. Images from a database are ranked according to their cosine similarity with a query image. We
+evaluated our model and compare to baselines on Paris and Oxford, that are landmark recognition bench-
+marks. We also evaluated on Met, a dataset of artworks from the Metropolitan museum, and AmsterTime,
+containing street view images matched to archival images of Amsterdam. We measure performance by com-
+puting the mean average precision and report our results in Table 9. We see that our features significantly
+outperform both SSL (+41% mAP on Oxford-Hard), and weakly-supervised (+34% mAP on Oxford-Hard)
+ones. Itisinterestingtoseethatourfeaturesperformwellacrosstaskgranularities,bothatthecategory-level
+and instance-level. This is a desirable property for strong off-the-shelf computer vision features.
+14
+---PAGE BREAK---
+Published in Transactions on Machine Learning Research (01/2024)
+ADE20k CityScapes Pascal VOC
+(62.9) (86.9) (89.0)
+Method Arch. lin. +ms lin. +ms lin. +ms
+OpenCLIP ViT-G/14 39.3 46.0 60.3 70.3 71.4 79.2
+MAE ViT-H/14 33.3 30.7 58.4 61.0 67.6 63.3
+DINO ViT-B/8 31.8 35.2 56.9 66.2 66.4 75.6
+iBOT ViT-L/16 44.6 47.5 64.8 74.5 82.3 84.3
+ViT-S/14 44.3 47.2 66.6 77.1 81.1 82.6
+ViT-B/14 47.3 51.3 69.4 80.0 82.5 84.9
+DINOv2
+ViT-L/14 47.7 53.1 70.3 80.9 82.1 86.0
+ViT-g/14 49.0 53.0 71.3 81.0 83.0 86.2
+Table10: SemanticsegmentationonADE20K,CitySc

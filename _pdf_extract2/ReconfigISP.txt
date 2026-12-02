@@ -1,0 +1,985 @@
+ReconfigISP: Reconfigurable Camera Image Processing Pipeline
+Ke Yu1,2
+Zexian Li1,3
+Yue Peng1
+Chen Change Loy4
+Jinwei Gu1,5
+1SenseTime Research and Tetras.AI
+2CUHK-SenseTime Joint Lab, The Chinese University of Hong Kong
+3Beihang University
+4S-Lab, Nanyang Technological University
+5Shanghai AI Laboratory
+ericyu16@hotmail.com
+lizexian0427@gmail.com
+{pengyue, gujinwei}@tetras.ai
+ccloy@ntu.edu.sg
+Abstract
+Image Signal Processor (ISP) is a crucial component
+in digital cameras that transforms sensor signals into im-
+ages for us to perceive and understand. Existing ISP de-
+signs always adopt a fixed architecture, e.g., several se-
+quential modules connected in a rigid order. Such a fixed
+ISP architecture may be suboptimal for real-world applica-
+tions, where camera sensors, scenes and tasks are diverse.
+In this study, we propose a novel Reconfigurable ISP (Re-
+configISP) whose architecture and parameters can be au-
+tomatically tailored to specific data and tasks. In particu-
+lar, we implement several ISP modules, and enable back-
+propagation for each module by training a differentiable
+proxy, hence allowing us to leverage the popular differen-
+tiable neural architecture search and effectively search for
+the optimal ISP architecture. A proxy tuning mechanism is
+adopted to maintain the accuracy of proxy networks in all
+cases. Extensive experiments conducted on image restora-
+tion and object detection, with different sensors, light con-
+ditions and efficiency constraints, validate the effectiveness
+of ReconfigISP. Only hundreds of parameters need tuning
+for every task.1
+1. Introduction
+A digital camera uses an ISP to transform original
+RAW images to high-quality RGB images that can be dis-
+played on screen.
+Existing ISP systems typically adopt
+a human-designed pipeline [16] comprised of specialized
+modules, each of which addresses a subtask, such as denois-
+ing [12, 22], demosaicing [11, 17], white balancing [13],
+etc. Traditional ISP is highly modular and efficient. How-
+ever, once the pipeline is fixed, it can hardly be adapted to
+different application scenarios. A costly and manual tuning
+of parameters is required.
+In this study, our goal is to keep the modular design of
+the traditional ISP, but learn a reconfigurable ISP architec-
+1Codes will be available at https://www.mmlab-ntu.com/
+project/reconfigisp/
+ture that can quickly adapt to various tasks (e.g., restoration
+and object detection), scenes (e.g., daytime and nighttime)
+and runtime constraints. To this end, we present a novel
+and versatile reconfigurable ISP framework, named Recon-
+figISP. The proposed framework allows changes and rerout-
+ing in the ISP architecture, i.e., what basic modules should
+be chosen and how they are connected, optimized towards
+designated objective functions. Given the flexibility, spe-
+cialized modules can be combined to generate numerous
+ISP pipelines to handle various application scenarios, but
+still preserving the modularity and parameters of each mod-
+ule. Experimental results show that our framework achieves
+a significant improvement over traditional camera pipelines
+(Sec. 4). Examples are shown in Fig. 1.
+Searching for an optimal ISP pipeline is a new and in-
+teresting problem. In this work, we make several techni-
+cal contributions to address some of the non-trivial chal-
+lenges: (1) Tunable ISP modules - Most existing ISP mod-
+ules are non-differentiable. As a result, the parameters of
+these modules cannot be efficiently optimized with end-
+to-end training, making the search for optimal pipeline in-
+tractable. To address this issue, we use a convolutional neu-
+ral network to imitate each non-differentiable module. The
+proxy network observes input images and module param-
+eters, together with global image statistics that the module
+may need. The network is trained to resemble the output
+of the original non-differentiable module. With all mod-
+ules differentiable, the ISP architecture can be efficiently
+explored with the help of neural architecture search. (2)
+Proxy tuning and online pruning - With the aforementioned
+framework, we still need to resolve the gap in data distri-
+bution. In particular, the data we use for ISP architecture
+search depend on the target task, and they might be unseen
+to a pre-trained proxy network. To mitigate the domain gap,
+we devise an effective proxy tuning approach – fine-tuning
+proxy networks with the observed fresh data on the fly dur-
+ing ISP architecture search. Our approach updates the ISP
+architecture and proxy networks alternately. And it gradu-
+ally prunes modules with low performance to accelerate the
+
+Sony α7S II
+ReconfigISP
+Restoration
+ReconfigISP
+Lightroom
+Detection
+Figure 1: While inheriting the modularity of traditional ISP, ReconfigISP can adapt to different tasks, such as image restoration and object
+detection by learning to reconnect specialized ISP modules. For each task, the left image shows the results of a default camera processing
+pipeline while the right image presents our output (zoom in for best view). In the task of object detection, ReconfigISP optimizes the ISP
+for more accurate detections rather than perceptual quality.
+training process.
+We note that there is a surge of interest in deep ISP ap-
+proaches [5, 7, 27], which converts an ISP pipeline to a sin-
+gle end-to-end deep network. ReconfigISP offers a com-
+pelling alternative to the deep ISP paradigm.
+First, Re-
+configISP can adjust its pipeline purely driven by objective
+functions, while existing deep ISP solutions do not offer
+such flexibility. For instance, to fulfill a specific runtime
+constraint, a deep ISP solution will need to redesign the
+network architecture from scratch. Perhaps more notably,
+ReconfigISP preserves the modularity of the image forma-
+tion process stages. It is interpretable as each module plays
+a clear role in the ISP pipeline. Hence, our method still
+allows human intervention if needed, and it offers insights
+to design principles of effective ISP pipelines beyond just
+a reconfigurable framework. Moreover, to cope with differ-
+ent processing functionalities, deep ISP methods typically
+require an extensive network with millions of parameters.
+Expensive retraining with a large quantity of data is needed
+for every new task to prevent overfitting. The data require-
+ment is unrealistic, especially if one wishes to repurpose
+the ISP for complex tasks like object objection. In contrast,
+our framework only needs to tune hundreds of parameters
+with limited data. We will validate the above advantages of
+ReconfigISP in our experiments.
+2. Related Work
+ISP Modules.
+An ISP usually involves an elaborated
+pipeline to handle image noise, chrominance, luminance,
+sharpness, etc. In this study, we prepare a concise mod-
+ule pool, as shown in Table 1, with focus on common al-
+gorithms for denoising, demosaicing, tone mapping and
+white balancing. More details about the modules can be
+found in the supplementary material. It is noteworthy that
+many classic algorithms are non-differentiable, for instance,
+denoising algorithms like Bilateral [28], Median [15] and
+NLM [4], and BM3D [6]; and tone mapping algorithms
+like Reinhard [25] and Crysisengine. We convert these al-
+gorithms to proxy networks to facilitate ISP architecture
+search. Note that we also consider some lightweight deep
+models in our module pools, including Path-Restore [31]
+and DemosaicNet [11]. All proxy modules will be released.
+ISP Pipelines. There are several studies in the literature
+that focus on either traditional camera pipelines or deep ISP
+approaches. Hu et al. [14] propose Exposure, a white-box
+image post-processing framework with eight differentiable
+filters. Karaimer et al. [16] devise a 12-stage software ISP
+that allows users to study the effects of each algorithm in the
+context of a full ISP. However, such traditional ISP frame-
+work does not support end-to-end optimization. Tseng et
+al. [29] propose a proxy optimization scheme to efficiently
+search for the best ISP hyperparameters. Mosleh et al. [20]
+further develop an evolutionary algorithm to optimize ISP
+parameters on the hardware. Different from existing proxy
+approach [29], we train a differentiable proxy for each non-
+differentiable algorithm instead of the whole ISP pipeline.
+Thus, we can explore different ISP architectures while the
+method of [29] only applies to a fixed pipeline.
+Deep-learning-based ISP is drawing considerable re-
+search interest in recent years. Schwartz et al. [27] propose
+DeepISP that uses a deep neural network that contains a
+low-level stage and a high-level stage. Dai et al. [7] devise
+a network with attention and wavelet transform. Chen et
+al. [5] propose SID dataset containing paired data between
+low light and normal illuminance. A U-Net structure trained
+with SID dataset significantly outperforms the traditional
+pipeline embedded in the camera.
+In this work, we use
+this U-Net model as a strong competitor to verify the effec-
+tiveness of our method. The aforementioned studies adopt
+a fixed network to replace the ISP pipeline. The network
+is usually large, containing massive number of parameters
+that require tuning or retraining for every new task. As men-
+tioned in the introduction, these approaches do not enjoy the
+same flexibility and modularity as in the proposed Recon-
+figISP, which is readily adaptable to different application
+scenarios at a low cost by adjusting both ISP architecture
+and parameters given the designated cost functions.
+3. Methodology
+The overview framework of ReconfigISP is shown in
+Fig. 2. In Sec. 3.1, we introduce differentiable proxy net-
+works to replace non-differentiable modules. In Sec. 3.2,
+
+Table 1: The module pool contains 22 algorithms. “Domain” represents the input and output patterns. “Category” describes the func-
+tionality of the algorithms. The number in the parentheses denotes the quantity of configurable parameters for each algorithm. The italic
+algorithms are non-differentiable on GPU in our implementation.
+Domain
+Category
+Algorithm
+RAW ->RAW
+Denoising
+Bilateral-Bayer (3), Median-Bayer (1), NLM-Bayer (3), Path-Restore-Bayer (0)
+RAW ->sRGB
+Demosaicing
+Laplacian (0) [30], Nearest (0), Bilinear (0) [10], DemosaicNet (0) [11]
+sRGB ->sRGB
+Denoising
+Bilateral (3) [28], Median (1) [15], NLM (3) [4], BM3D (5) [6], Path-Restore (0) [31]
+Gamma Correction
+Gamma (1)
+Global Tone Mapping
+Reinhard (2) [25], Crysisengine (1), Filmic (2) [9], Manual (3)
+White Balance
+Whitepatch (1) [26], Grayworld (0), Linear (3), Quadratic (30) [27]
+the algorithm for ISP architecture search is discussed. Fi-
+nally, in Sec. 3.3, we explain how module parameters are
+fine-tuned after the ISP architecture is fixed.
+3.1. Differentiable Proxy Networks
+Given the module pool shown in Table 1, our goal is to
+search for the most effective ISP pipeline composed of these
+algorithms. Some of the algorithms are intrinsically differ-
+entiable and thus can be optimized in an end-to-end man-
+ner, while others are non-differentiable, causing difficulties
+in architecture and parameter optimization. To address this
+challenge, we make a differentiable proxy network for each
+non-differentiable module.
+Formally, let ˆfj denote the j-th module and fj denote
+its proxy network with weights wj. Suppose ˆfj is differen-
+tiable, and we need not apply any change to this algorithm,
+i.e., fj = ˆfj. As shown in Fig. 2 (a), to guarantee that the
+proxy network resembles the original algorithm for differ-
+ent input images X and parameters pj, we randomly sample
+images and parameters while training the proxy network.
+Global image statistics are extracted for non-local modules.
+Let Lp denotes the fidelity loss for proxy training, e.g., L1
+or L2 loss. The objective function is then formulated as
+Lp
+
+fj(X, pj; wj), ˆfj(X, pj)
+
+.
+3.2. Reconfigurable ISP Architecture
+Differentiable ISP Architecture Search. Our ISP archi-
+tecture search is inspired by existing work on neural archi-
+tecture search (NAS). Considering that NAS based on rein-
+forcement learning [2, 32] and evolutionary methods [23] is
+expensive, we adopt the more efficient differentiable NAS.
+In particular, we choose Darts [19], with our newly pro-
+posed online pruning and proxy tuning to solve the specific
+challenges in ISP. Details are provided as follows.
+Given all the differentiable proxies at hand, we incorpo-
+rate these small ISP modules into a super network for ar-
+chitecture search, as shown in Fig. 2 (b). Let K denotes
+the maximum length of the desired ISP pipeline. At each
+step k, there are N + 1 modules parallelly connected, i.e.,
+N differentiable algorithms and one skip connection mod-
+ule. Note that not all modules are valid at each step. For
+example, an algorithm designed for sRGB images cannot
+work in the RAW domain. Therefore, we need to specify
+the valid domain for each step, and then a set of valid index
+V can be derived. If (k, j) ∈V , then the j-th module is
+valid at step k. For every valid module fkj, it is assigned
+an architecture weight αkj, representing how likely it is
+to select this module. All the architecture weights should
+be non-negative and sum to one within a single step, i.e.,
+PN
+j=1 αkj = 1, s.t., αkj > 0, (k, j) ∈V .
+Next, we briefly introduce the inference process of the
+constructed super network. Let X denote the input image.
+The intermediate input image at step k is denoted by Xk−1.
+The network inference at step k can be formulated as:
+  \
+la
+bel  {eq:infere nce}  \ma thbf  {X }_ k  = \sum \nolimits _{j=1}^{N} \alpha _{kj} f_{j}(\mathbf {X}_{k-1}, p_{kj}; w_{j}), \ \text {s.t.}\ (k,j) \in V, (1)
+where pkj represents the input parameters of the algorithm
+fj at step k, and wj denotes the weight of proxy network
+if fj is a differentiable proxy. For example, suppose fj
+denotes the proxy network of a median filter, then pkj is
+the filter size at k-th step, and wj represents the network
+weights.
+We alternately update the architecture αkj and the pa-
+rameters of each ISP module pkj. Let L( ˆX, Y) denote the
+loss function, where ˆX = XK is the output of the ISP
+pipeline, and Y is the target image or label. The loss func-
+tion depends on the specific task. To update the algorithm
+parameters, we derive the gradients as:
+  \l a bel {e q:p ar am eter_step} \delta _{{p}_{kj}} = \nabla _{p_{kj}}L(\hat {\mathbf {X}}, \mathbf {Y}; p, \alpha ), 
+(2)
+where p and α denote all the algorithm parameters {pkj}
+and architecture weights {αkj}, respectively.
+As for the update of architecture, directly applying the
+gradients is suboptimal. As discussed in Darts [19], the op-
+timal algorithm parameters may vary according to the spe-
+cific architecture. Thus, we should also consider the algo-
+rithm parameters while optimizing the architecture. Specif-
+ically, we conduct one step of meta learning to get better
+architecture gradients:
+ \ l a bel { eq:archi tecture _s tep
+} \b e gin {
+a
+ligned } \ha t { p
+}
+ &= p - \xi \nabla _{p}L(\hat {\mathbf {X}}_{train}, \mathbf {Y}_{train}; p, \alpha ), \\ \delta _{{\alpha }_{kj}} &= \nabla _{\alpha _{kj}}L\left (\hat {\mathbf {X}}_{val}, \mathbf {Y}_{val}; \hat {p}, \alpha \right ), \end {aligned} 
+(3)
+
+Non-differentiable
+Differentiable proxy
+…
+…
+…
+Sampled
+parameters
+Target
+…
+…
+Input
+Optional target e.g.,
+Restoration or detection 
+ISP modules pool
+Generating differentiable proxy networks
+Stage 1: Differentiable ISP architecture search with online pruning
+and proxy tuning, optimized towards designated objective functions 
+Stage 2: Optimize the parameters of the selected architecture
+(c) The final ISP
+(a) Basic modules with proxy
+pruned
+pruned
+Proxy Tuning
+Data
+Memory
+Sampledparameters
+Statistics
+Input
+(b) ISP architecture search and parameter optimization
+Denoising
+Tone 
+mapping
+White 
+balancing
+Input
+Optional target e.g.,
+Restoration or detection 
+Figure 2: The overview of ReconfigISP. (a) We implement a comprehensive set of ISP modules (N = 22), and construct a differentiable
+proxy for each non-differentiable algorithm. (b) In stage 1, we search for the optimal ISP architecture using Darts [19] with the newly
+proposed online pruning and proxy tuning. Finally, in stage 2, the algorithm parameters of the selected architecture are fine-tuned for the
+best performance. (c) The final ISP adopts the searched architecture with original ISP modules and optimized parameters.
+where ξ represents the learning rate for meta training. The
+data are divided into two groups, for meta training and meta
+validation, respectively.
+Online Pruning. The aforementioned searching algorithm
+is still time consuming in practice due to the expensive
+structure of the super network. Each algorithm is repeatedly
+conducted at every step, resulting in a huge quantity of com-
+putations. To alleviate this computational burden, we prune
+those candidate modules with low architecture weights.
+An intuitive pruning strategy is to set a hard threshold
+of the architecture weight. The module whose architecture
+weight is smaller than the threshold should be discarded.
+However, we found such strategy sensitive to the optimiza-
+tion hyper-parameters. The pruning results can be different
+with multiple trials. Hence, we set a relative threshold ac-
+cording to the architecture weight with the highest potential.
+In particular, the pruning mechanism can be formulated as
+  \l ab e l 
+{eq : p runi ng} 
+\le ft  \ { 
+\begin {array}{ll} (k, j) \in V, & \quad \alpha _{kj} > \eta \max _{j}\alpha _{kj},\\ (k, j) \notin V, & \quad {\text {otherwise}}, \end {array} \right . 
+(4)
+where η ∈(0, 1) is the relative threshold.
+Proxy Tuning. As we may apply ReconfigISP to different
+tasks, the data distribution can be very diverse. Thus, the
+proxy training data may not cover the data distribution of
+the target task. Moreover, the intermediate result Xk is a
+combination of the outputs from multiple algorithms, which
+is unseen in the proxy training process. Therefore, the proxy
+network may fail to approach the original algorithm given
+this data distribution gap. To mitigate this issue, we propose
+proxy tuning, which fine-tunes the proxy networks using the
+observed new data during the architecture search.
+The process of proxy tuning is illustrated in Fig. 2 (b).
+Specifically, we build a data memory M to store the inter-
+mediate outputs from the super network. The data mem-
+ory is organized as a queue, with a maximum capacity of
+|M|max. At each training timestep t, the intermediate results
+X1, . . . , XK are added to the queue, and some past images
+are removed if the queue is full. At every tp step, a batch of
+data Xm are randomly sampled from the data memory and
+backpropagation is applied to derive the gradients of proxy
+network weights:
+  \ l abel 
+{
+eq:pro xy_t unin g} \del ta _
+{
+w_{j}} = \nabla _{w_{j}}L_p\left (f_{j}(\mathbf {X}_m, \tilde {p}_{j}; w_{j}), \hat {f}_j(\mathbf {X}_m, \tilde {p}_{j})\right ), 
+(5)
+where ˆfj denotes the original algorithm corresponding to
+the proxy network fj, and ˜pj represents a set of randomly
+sampled parameters for this algorithm. Lp denotes the loss
+function for proxy training. We do not perform proxy tuning
+on the module that does not need a proxy network.
+Summary.
+The overall procedure for ISP architecture
+search is illustrated in Fig. 2 (b). The searching algorithm
+is summarized in Algorithm 1. At each timestep t, we up-
+date architecture and algorithm parameters, refresh the data
+memory, and perform online pruning to cut off unnecessary
+modules. At every tp steps, we conduct proxy tuning to
+ensure the effectiveness of each proxy network.
+3.3. ISP Parameters Optimization
+After the architecture search, we select the ISP pipeline
+with the highest architecture weights. Proxy networks are
+replaced back with the original modules (Fig. 2 (c)). In par-
+ticular, at step k, the index of the selected module is ak =
+argmaxj αkj, and the selected module is denoted by fak.
+
+Algorithm 1 ISP Architecture Search
+Prepare for the module pool {fj} with proxy weights {wj}
+Initialize algorithm parameters {pkj} and architecture {αkj}
+Initialize data memory M = ∅, set the memory size |M|max
+Specify learning rate γ, total iterations T, tuning interval tp
+for t = 1, T do
+Sample training data Xtrain, Ytrain, Xval, Yval
+αkj ←αkj −γδαkj
+\triangleright Update architecture, Eq. (3)
+pkj ←pkj −γδpkj
+\triangleright Update parameters, Eq. (2)
+Update memory M using intermediate data Xk
+Update valid module V = {(k, j)}
+\triangleright Pruning, Eq. (4)
+if t ≡0 mod tp then
+Sample data Xm from memory M
+wj ←wj −γδwj
+\triangleright Proxy tuning, Eq. (5)
+end if
+end for
+Given the searched ISP architecture, the algorithm param-
+eters are not optimal, because there are still multiple algo-
+rithms not pruned at each step in the super network. There-
+fore, we further optimize the algorithm parameters special-
+ized for the selected ISP pipeline. The inference process at
+the k-th step is formulated as Xk = fak(Xk−1, pak; wak),
+where pak is the algorithm parameters we aim to optimize,
+and wak stands for the network weights after proxy tuning.
+The loss function depends on the specific task. For im-
+age restoration, we adopt L2 loss, L = || ˆX −Y||2
+2, where
+ˆX = XK and Y denote the output image and the ground
+truth, respectively. As for object detection, we follow the
+design of YOLOv3 [24]. The loss function is composed
+of a localization term and a classification term to penal-
+ize coordinate errors and class label mismatch, respectively.
+Besides the above loss functions, ReconfigISP can be opti-
+mized for any objective function as long as backpropagation
+is applicable.
+4. Experiments
+To facilitate quantitative analysis, we set the total length
+of ISP as K = 5,2 with one step in the RAW domain,
+one demosaicing step, and three steps in the sRGB domain.
+In this specific setting, the overall ReconfigISP framework
+contains 226 architecture and module parameters in total.
+We adopt L2 loss for proxy training. The data memory size
+is chosen as 1,000. The online tuning threshold η is set as
+0.2. The proxy tuning interval tp is 20.
+The total number of iterations are 200,000 and 80,000
+for architecture search and parameter optimization, respec-
+tively. The learning rate γ and meta learning rate ξ are the
+same. The initial value is 1 × 10−4, and then it is decayed
+by a half every quarter of the training process. SRCNN [8]
+2Note that this is a simplified pipeline since in practice an ISP pipeline
+contains many modules. But our method still shows competitive results in
+comparison to the very deep ISP approach (see Sec. 4.5).
+Table 2: Quantitative results on SID Dataset [5].
+SID
+0.1s to 10s
+RGB
+Gray
+PSNR
+SSIM
+PSNR
+SSIM
+Sony α7 II
+15.69
+0.1550
+20.34
+0.3352
+ReconfigISP
+25.65
+0.7527
+31.90
+0.9008
+Table 3: Quantitative results on S7 ISP Dataset [27].
+S7 ISP
+RGB
+Gray
+PSNR
+SSIM
+PSNR
+SSIM
+Samsung S7
+21.08
+0.4518
+23.99
+0.6297
+ReconfigISP
+23.31
+0.7007
+26.83
+0.7697
+Path‐Restore‐Bayer
+Laplacian
+Gamma
+WB‐Quadratic
+WB‐Linear
+SID
+S7 ISP
+Path‐Restore‐Bayer
+Nearest
+GTM‐Filmic
+Gamma
+WB‐Quadratic
+Figure 3: The searched ISP architecture on SID and S7 ISP
+datasets for image restoration. The green, yellow and blue col-
+ors represent the mapping domain of RAW→RAW, RAW→sRGB
+and sRGB→sRGB, respectively. GTM and WB stand for global
+tone mapping and white balance, respectively.
+is used as the proxy network, and the differentiable prox-
+ies are pre-trained on SIDD [1] dataset. We use Adam [18]
+optimizer and implement our framework on PyTorch [21].
+Our experiments are conducted on four NVIDIA GeForce
+GTX 1080 GPUs.
+4.1. Evaluation on Image Restoration
+To validate the effectiveness of the proposed method for
+different sensors, scenes and light conditions, we select two
+challenging benchmarks that the proxy networks have never
+observed – SID dataset [5] containing images captured by a
+DSLR camera, and S7 ISP dataset [27] that is composed of
+smartphone images.
+SID Dataset. We verify the effectiveness of our method on
+SID dataset [5], which contains several challenging images
+captured under extreme low light. We conduct experiments
+on the Sony subset, where images are captured by Sony α7S
+II. To verify the superiority of our algorithm on small-scale
+data, we randomly select 5% of the training images. With-
+out loss of generality, we consider a specific setting with
+0.1s short exposure and 10s long exposure.
+The searched ISP pipeline is shown in Fig. 3 (top). A
+deep denoising method Path-Restore-Bayer is chosen in the
+RAW domain. The Laplacian interpolation is used for de-
+mosaicing. In the sRGB domain, gamma correction is ap-
+plied followed by two white balancing modules, indicating
+that it is challenging to adjust the white balance in extreme
+low-light conditions.
+
+Sony α7S II
+ReconfigISP
+GT
+Figure 4: Qualitative results on SID dataset [5]. The input and
+ground-truth exposure time are 0.1s and 10s, respectively.
+Samsung S7
+ReconfigISP
+GT
+Figure 5: Qualitative results on S7 ISP dataset [27].
+Quantitative comparisons are shown in Table 2. Sony
+α7 II represents the results produced by the default cam-
+era pipeline, multiplied by an exposure compensation coef-
+ficient of 100 (10s divided by 0.1s). We present the PSNR
+and SSIM results of color and gray images in Table 2. Our
+ReconfigISP surpasses the default camera ISP by a large
+margin, i.e., more than 10 dB improvement. Qualitative re-
+sults are presented in Fig. 4. Compared to the Sony pipeline,
+our method yields cleaner results with less noise, and the
+exposure looks more natural. It is worth noting that our
+method achieves such compelling performance with only
+hundreds of parameters being tuned.
+S7 ISP Dataset. S7 ISP [27] is a dataset collected from
+Samsung S7 rear camera. Following the setting of SID, we
+only use 5% of the training data. The quantity of validation
+and test subsets is not changed.
+The searched ISP architecture is shown in Fig. 3 (bot-
+tom). The pipeline is slightly different from that of SID. In
+particular, Nearest interpolation is used instead of Laplacian
+filter. Moreover, a global tone mapping method Filmic is
+applied prior to gamma correction. We observe that Filmic
+works well for S7 ISP dataset, but it may amplify artifacts
+when applied to SID dataset, where the noise is severe un-
+der extreme low light.
+Quantitative results are presented in Table 3. It is ob-
+served that ReconfigISP is superior to the Samsung camera
+pipeline by more than 2 dB on both RBG and gray images.
+Visual results are shown in Fig. 5. The default Samsung ISP
+fails to remove the color noise in low-light condition. On
+the contrary, ReconfigISP yields clean outputs while pre-
+serving the details.
+4.2. Adapting to Specific Efficiency Constraints
+In real-world applications, we may have different ef-
+ficiency constraints because of limited computational re-
+sources and the demand for real-time display. ReconfigISP
+adjusts the performance-complexity trade-off by introduc-
+ing an efficiency term in the loss function.
+Specifically,
+during ISP architecture search, the loss L is multiplied by
+(Lat)β, where Lat stands for the latency of the current
+ISP. The larger β is, the more efficient pipeline will Recon-
+figISP select. In particular, ReconfigISP, ReconfigISP-Fast
+and ReconfigISP-Faster correspond to β = 0, β = 0.14
+and β = 0.28, respectively. Note that such a flexibility is
+not available in traditional ISP pipelines and deep ISP ap-
+proaches.
+The performance and CPU3 runtime of different ISP
+frameworks are presented in Table 4.
+Camera ISP rep-
+resents the camera processing pipeline of the correspond-
+ing dataset. ReconfigISP-Faster achieves up to 50 times
+speedup compared to ReconfigISP, at the expense of
+performance.
+We observe that the acceleration is at-
+tributed to fewer computations for denoising. Nevertheless,
+ReconfigISP-Faster is still better than or comparable to the
+default camera ISP. The selected ISP architectures are de-
+scribed in the supplementary material.
+4.3. Evaluation on Object Detection
+To verify the effectiveness of the proposed framework
+on high-level tasks such as object detection, we collect a
+dataset, named OnePlus,4 containing several driving scenes
+3Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+4The dataset will be available on the project page.
+
+Lightroom
+Software ISP 
+ReconfigISP
+Figure 6: Qualitative results on OnePlus dataset for object detection (Zoom in for best view).
+Table 4: Results of different efficiency constraints. We report CPU
+runtime to process one megapixel.
+Dataset and Metric
+SID [5]
+S7 ISP [27]
+PSNR
+Time (s)
+PSNR
+Time (s)
+Camera ISP
+15.69
+-
+21.08
+-
+ReconfigISP
+25.65
+1.16
+23.31
+1.53
+ReconfigISP-Fast
+23.72
+0.63
+22.70
+0.61
+ReconfigISP-Faster
+20.55
+0.049
+20.42
+0.031
+Path‐Restore‐Bayer
+DemosaicNet
+Gamma
+GTM‐Manual
+BM3D
+OnePlus
+Figure 7: The searched ISP architecture for object detection.
+in low-light condition. We use OnePlus 6T A6010 smart-
+phone to take photos, and the sensor type is Sony Ex-
+mor IMX519.
+To achieve low-light constraint, we set
+ISO=6,400, exposure time=0.01s. With the help of Light-
+room, we simultaneously capture RAW and JPEG images.
+The JPEG images are produced by the default ISP pipeline
+of Lightroom.
+We focus on three classes of object in the street scenes
+– person, car and bus. We use LabelMe [3] to annotate
+141 images, with 50 images for training and the remain-
+ing 91 images for evaluation. In the experiments, we adopt
+YOLOv3 [24] as the detector.
+For inference, YOLOv3
+observes the images generated by ReconfigISP and pre-
+dicts the objects. As for backpropagation, YOLOv3 passes
+the gradients back to ReconfigISP to facilitate architecture
+search. Note that YOLOv3 is not updated in the training
+process.
+The selected ISP architecture is presented in Fig. 7.
+We observe that this pipeline is significantly different from
+those for image restoration (see Fig. 3). In particular, a deep
+model DemosaicNet [11] is used for demosaicing. Denois-
+ing is not only performed in the RAW domain, but also con-
+ducted in the sRGB domain using BM3D [6]. A global tone
+mapping method is chosen to enlarge the image contrast.
+Interestingly, white balance is not adjusted in the whole
+Table 5: Object detection results on OnePlus Dataset.
+OnePlus
+Person
+Car
+Bus
+mAP
+Lightroom
+0.318
+0.469
+0.167
+0.318
+Software ISP [16]
+0.427
+0.659
+0.458
+0.515
+ReconfigISP
+0.515
+0.697
+0.592
+0.601
+pipeline, indicating that the color may be less important
+than noise and contrast, for detection task.
+Quantitative comparisons are shown in Table 5. We re-
+port the Average Precision (AP) of each class together with
+the mean AP (mAP). ReconfigISP is compared with Light-
+room and Software ISP [16]. ReconfigISP surpasses the
+default Lightroom pipeline by a large margin. Compared
+with Software ISP [16], ReconfigISP achieves better per-
+formance on all three classes. We present qualitative results
+in Fig. 6. ReconfigISP is significantly superior to the other
+two methods, giving accurate object classes and locations
+under low-light condition. Such optimized performance is
+achieved despite the discoloration, recapitulating that color
+is not as important in object detection task.
+4.4. Further Analysis
+The Effects of ISP Architecture.
+To verify the impor-
+tance of ISP architecture search, we compare our method
+to a random search baseline. In particular, the ISP architec-
+ture is randomly sampled and tuned. The best ISP is chosen
+among more than 1,000 optimized pipelines. This gives the
+random baseline an unfair advantage. To have a complete
+analysis, we swap the ISP architectures optimized for differ-
+ent tasks and observe the performance change. This analy-
+sis is conducted on S7 ISP dataset for image restoration and
+OnePlus dataset for object detection. The corresponding
+ISP architectures are denoted by ReconfigISP-S7 (Fig. 3)
+and ReconfigISP-OnePlus (Fig. 7), respectively. After ex-
+changing the ISP architecture, the algorithm parameters are
+further fine-tuned.
+The results are presented in Table 6. On S7 ISP dataset,
+the optimal architecture surpasses ReconfigISP-OnePlus by
+nearly 3 dB. On OnePlus detection dataset, the specialized
+
+Table 6: Ablation study on the ISP architecture.
+Dataset
+S7 ISP [27]
+OnePlus
+Metric
+PSNR
+SSIM
+mAP
+Random Search
+23.13
+0.6897
+0.566
+ReconfigISP-S7
+23.31
+0.7007
+0.352
+ReconfigISP-OnePlus
+20.55
+0.6846
+0.601
+Table 7: Results with different data quantity on SID [5] dataset.
+Number of Training Patches
+100
+500
+3,000
+U-Net [5]
+18.43
+24.13
+26.62
+ReconfigISP
+22.73
+24.98
+25.61
+pipeline is superior to the S7 architecture by a large mar-
+gin.
+Moreover, the specialized ReconfigISP consistently
+achieves better performance compared to random search.
+These results demonstrate that architecture optimization is
+crucial for ISP, and our ReconfigISP successfully identifies
+appropriate ISP architectures for diverse target tasks.
+The Effects of Proxy Tuning. We investigate the impor-
+tance of proxy tuning on S7 ISP dataset. Without proxy
+tuning, the last module “WB-Quadratic” is replaced with
+“WB-Grayworld”, which is a simple white balancing algo-
+rithm without any tuned parameters. After optimizing the
+algorithm parameters for this ISP architecture, the PSNR
+and SSIM performance are 21.01 dB and 0.6811, respec-
+tively. Compared to ReconfigISP-S7 with PSNR 23.31 dB
+and SSIM 0.7007, the new architecture without proxy tun-
+ing suffers a significant performance drop. We attribute this
+phenomenon to the data distribution gap between different
+tasks and datasets. When a proxy network fails to imitate
+the original algorithm, the architecture search becomes less
+effective. Thus, proxy tuning mechanism is essential to our
+ReconfigISP framework.
+4.5. Comparisons to Deep ISP
+We compare our method with a deep ISP that adopts a
+widely used U-Net architecture [5]. U-Net can be treated
+as an upper bound as it is a pure deep network solution
+with around 7 million tunable parameters, whilst ours in-
+volves traditional algorithms and the number of tunable pa-
+rameters is just 226, with 54 architecture parameters and
+172 algorithm parameters. In Table 7, we present the quan-
+titative results with different number of training patches.5
+Our method is more robust than U-Net when the data size
+is small.
+The searched ISP architecture is the same as
+that in Fig. 3, except for the case of 100 training patches,
+where “WB-Quadratic” is replaced with “WB-Whitepatch”.
+When the data size becomes large, U-Net unsurprisingly
+outperforms the current ReconfigISP (with a pipeline length
+of five).
+But this renders an unfair comparison to our
+5Each training patch has a resolution of 192×192. Data augmentation
+is used including cropping and flipping.
+U-Net
+ReconfigISP
+500 patches
+3,000 patches
+100 patches
+Figure 8: Qualitative comparisons to U-Net [5] with different
+quantity of training data.
+method. Qualitative results are shown in Fig. 8. With 100
+training patches, U-Net outputs a noisy image with distorted
+color and exposure. ReconfigISP generates a better result,
+indicating that our method is more robust to small-scale
+data.
+Apart from parameter and data efficiency, Recon-
+figISP possesses unique advantages of modularity and in-
+terpretability, that are not available in U-Net or other deep
+approaches. Moreover, U-Net cannot flexibly adapt to spe-
+cific efficiency constraints as we did in Sec. 4.2. A redesign
+of the architecture is inevitable.
+5. Discussion and Conclusion
+Tuning an ISP pipeline is notoriously labourious. In this
+paper, we devise a reconfigurable ISP (ReconfigISP) that
+can efficiently and flexibly adjust the ISP architecture given
+a specific task, only by tuning hundreds of architecture
+weights and algorithm parameters automatically driven by
+designated loss functions. Experimental results show that
+ReconfigISP outperforms traditional ISP pipelines in both
+performance and flexibility. Notably, ReconfigISP main-
+tains the modularity and interpretability of traditional ISP
+pipelines. Thanks to this unique feature, the ISP architec-
+ture search offers additional insights for ISP design and tun-
+ing. For instance, deep denoising methods are more robust
+in RAW domain compared to sRGB domain. In addition,
+the complexity of denoising algorithms determines the ISP
+efficiency to a large extent. Lastly, white balancing con-
+tributes little to high-level tasks such as object detection.
+Acknowledgement.
+This study is supported under the
+RIE2020 Industry Alignment Fund – Industry Collabora-
+tion Projects (IAF-ICP) Funding Initiative, as well as cash
+and in-kind contribution from the industry partner(s).
+
+References
+[1] Abdelrahman Abdelhamed, Stephen Lin, and Michael S.
+Brown.
+A high-quality denoising dataset for smartphone
+cameras. In Proceedings of the IEEE Conference on Com-
+puter Vision and Pattern Recognition, 2018. 5
+[2] Bowen Baker, Otkrist Gupta, Nikhil Naik, and Ramesh
+Raskar.
+Designing neural network architectures using re-
+inforcement learning. In Proceedings of the International
+Conference on Learning Representations, 2017. 3
+[3] Adela Barriuso and Antonio Torralba. Notes on image anno-
+tation. arXiv preprint arXiv:1210.3448, 2012. 7
+[4] Antoni Buades, Bartomeu Coll, and Jean-Michel Morel. A
+non-local algorithm for image denoising.
+In Proceedings
+of the IEEE Conference on Computer Vision and Pattern
+Recognition, 2005. 2, 3
+[5] Chen Chen, Qifeng Chen, Jia Xu, and Vladlen Koltun.
+Learning to see in the dark. In Proceedings of the IEEE Con-
+ference on Computer Vision and Pattern Recognition, 2018.
+2, 5, 6, 7, 8
+[6] Kostadin Dabov, Alessandro Foi, Vladimir Katkovnik, and
+Karen O. Egiazarian. Image denoising with block-matching
+and 3d filtering. In Electronic Imaging, 2006. 2, 3, 7
+[7] Linhui Dai, Xiaohong Liu, Chengqi Li, and Jun Chen.
+Awnet: Attentive wavelet network for image isp. In Pro-
+ceedings of the European Conference on Computer Vision
+Workshops, 2020. 2
+[8] Chao Dong, Chen Change Loy, Kaiming He, and Xiaoou
+Tang. Image super-resolution using deep convolutional net-
+works. IEEE Transactions on Pattern Analysis and Machine
+Intelligence, 2016. 5
+[9] Gabriel Eilertsen, Rafal Mantiuk, and Jonas Unger. A com-
+parative review of tone-mapping algorithms for high dy-
+namic range video. Computer Graphics Forum, 2017. 3
+[10] Pascal Getreuer. Linear methods for image interpolation. Im-
+age Processing On Line, 2011. 3
+[11] Micha¨el Gharbi, Gaurav Chaurasia, Sylvain Paris, and Fr´edo
+Durand.
+Deep joint demosaicking and denoising.
+ACM
+Transactions on Graphics, 2016. 1, 2, 3, 7
+[12] Shi Guo, Zifei Yan, Kai Zhang, Wangmeng Zuo, and Lei
+Zhang. Toward convolutional blind denoising of real pho-
+tographs. In Proceedings of the IEEE Conference on Com-
+puter Vision and Pattern Recognition, 2019. 1
+[13] Eugene Hsu, Tom Mertens, Sylvain Paris, Shai Avidan, and
+Fr´edo Durand. Light mixture estimation for spatially varying
+white balance. ACM Transactions on Graphics, 2008. 1
+[14] Yuanming Hu, Hao He, Chenxi Xu, Baoyuan Wang, and
+Stephen Lin. Exposure: A white-box photo post-processing
+framework. ACM Transactions on Graphics, 2018. 2
+[15] Thomas S. Huang, George J. Yang, and Gregory Y. Tang.
+A fast two-dimensional median filtering algorithm.
+IEEE
+Transactions on Acoustics, Speech, and Signal Processing,
+1979. 2, 3
+[16] Hakki Can Karaimer and Michael S Brown. A software plat-
+form for manipulating the camera imaging pipeline. In Pro-
+ceedings of the European Conference on Computer Vision,
+2016. 1, 2, 7
+[17] Daniel Khashabi, Sebastian Nowozin, Jeremy Jancsary, and
+Andrew W Fitzgibbon. Joint demosaicing and denoising via
+learned nonparametric random fields. IEEE Transactions on
+Image Processing, 2014. 1
+[18] Diederik P Kingma and Jimmy Ba. Adam: A method for
+stochastic optimization. In Proceedings of the International
+Conference on Learning Representations, 2015. 5
+[19] Hanxiao Liu, Karen Simonyan, and Yiming Yang. Darts:
+Differentiable architecture search. In Proceedings of the In-
+ternational Conference on Learning Representations, 2019.
+3, 4
+[20] Ali Mosleh, Avinash Sharma, Emmanuel Onzon, Fahim
+Mannan, Nicolas Robidoux, and Felix Heide. Hardware-in-
+the-loop end-to-end optimization of camera image process-
+ing pipelines. In Proceedings of the IEEE Conference on
+Computer Vision and Pattern Recognition, 2020. 2
+[21] Adam Paszke, Sam Gross, Soumith Chintala, Gregory
+Chanan, Edward Yang, Zachary DeVito, Zeming Lin, Al-
+ban Desmaison, Luca Antiga, and Adam Lerer. Automatic
+differentiation in pytorch. In Proceedings of the Advances in
+Neural Information Processing Systems Workshops, 2017. 5
+[22] Tobias Pl¨otz and Stefan Roth. Neural nearest neighbors net-
+works. In Proceedings of the Advances in Neural Informa-
+tion Processing Systems, 2018. 1
+[23] Esteban Real, Alok Aggarwal, Yanping Huang, and Quoc V
+Le. Regularized evolution for image classifier architecture
+search. In Proceedings of the AAAI Conference on Artificial
+Intelligence, 2019. 3
+[24] Joseph Redmon and Ali Farhadi. Yolov3: An incremental
+improvement. arXiv preprint arXiv:1804.02767, 2018. 5, 7
+[25] Erik Reinhard, Michael Stark, Peter Shirley, and James Fer-
+werda. Photographic tone reproduction for digital images.
+In Proceedings of the 29th Annual Conference on Computer
+Graphics and Interactive Techniques, 2002. 2, 3
+[26] Alessandro Rizzi, Carlo Gatta, and Daniele Marini. Color
+correction between gray world and white patch.
+In
+IS&T/SPIE Electronic Imaging, 2002. 3
+[27] Eli Schwartz, Raja Giryes, and Alex M Bronstein. Deepisp:
+Toward learning an end-to-end image processing pipeline.
+IEEE Transactions on Image Processing, 2018. 2, 3, 5, 6, 7,
+8
+[28] Carlo Tomasi and Roberto Manduchi. Bilateral filtering for
+gray and color images. In Proceedings of the IEEE Interna-
+tional Conference on Computer Vision, 1998. 2, 3
+[29] Ethan Tseng, Felix Yu, Yuting Yang, Fahim Mannan,
+Karl ST Arnaud, Derek Nowrouzezahrai, Jean-Franc¸ois
+Lalonde, and Felix Heide.
+Hyperparameter optimization
+in black-box image processing using differentiable proxies.
+ACM Transactions on Graphics, 2019. 2
+[30] Yi-Ming Wu, Chiou-Shann Fuh, and Jui-Pin Hsu.
+Color
+interpolation for single ccd color camera. IEEE Southwest
+Symposium on Image Analysis and Interpretation, 2004. 3
+[31] Ke Yu, Xintao Wang, Chao Dong, Xiaoou Tang, and
+Chen Change Loy. Path-restore: Learning network path se-
+lection for image restoration. IEEE Transactions on Pattern
+Analysis and Machine Intelligence, 2021. 2, 3
+
+[32] Barret Zoph and Quoc V Le. Neural architecture search with
+reinforcement learning. In Proceedings of the International
+Conference on Learning Representations, 2017. 3
+

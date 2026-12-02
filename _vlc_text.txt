@@ -1,0 +1,539 @@
+Blind Image Quality Assessment via Vision-Language Correspondence: A
+Multitask Learning Perspective
+WeixiaZhang1,GuangtaoZhai1,YingWei2,XiaokangYang1,KedeMa2,3*
+1 MoEKeyLabofArtificialIntelligence,AIInstitute,ShanghaiJiaoTongUniversity
+2 DepartmentofComputerScience,CityUniversityofHongKong
+3 ShenzhenResearchInstitute,CityUniversityofHongKong
+{zwx8981, zhaiguangtao, xkyang}@sjtu.edu.cn
+{yingwei, kede.ma}@cityu.edu.hk
+Abstract
+We aim at advancing blind image quality assessment
+(BIQA), which predicts the human perception of image
+quality without any reference information. We develop a
+(a) (b) (c)
+generalandautomatedmultitasklearningschemeforBIQA
+to exploit auxiliary knowledge from other tasks, in a way
+Figure 1. (a) A “parrots” image of pristine quality. (b) A dis-
+that the model parameter sharing and the loss weighting
+tortedversionof(a)byglobalGaussianblurring. (c)Adistorted
+aredeterminedautomatically.Specifically,wefirstdescribe “cityscape”imagebythesamelevelofGaussianblurring.Humans
+all candidate label combinations (from multiple tasks) us- areableto“seethrough”theGaussianblur,andrecognizethetwo
+ing a textual template, and compute the joint probability parrotsin(b)withnoeffort,suggestingtheinternalrepresentations
+from the cosine similarities of the visual-textual embed- forthetaskofvisualrecognitionshouldbedistortion-insensitive.
+dings. Predictions of each task can be inferred from the ThismakesitconceptuallyconflictingtoBIQA,whichrelieson
+jointdistribution,andoptimizedbycarefullydesignedloss
+distortion-sensitiverepresentationsforqualityprediction.
+functions. Through comprehensive experiments on learn-
+ing three tasks - BIQA, scene classification, and distor-
+small number of human quality annotations in the form
+tion type identification, we verify that the proposed BIQA
+of mean opinion scores (MOSs). When synthetic distor-
+method 1) benefits from the scene classification and dis-
+tions (e.g., Gaussian noise and JPEG compression) are
+tortion type identification tasks and outperforms the state-
+of primary concern, patchwise training [4], quality-aware
+of-the-art on multiple IQA datasets, 2) is more robust in
+pre-training [32,37,76], and learning from noisy pseudo-
+the group maximum differentiation competition, and 3) re-
+labels [2,38,67] are practical training tricks with less (or
+aligns the quality annotations from different IQA datasets
+no) reliance on MOSs. Here the underlying assumptions
+more effectively. The source code is available at https:
+are that 1) the pristine-quality images exist and are acces-
+//github.com/zwx8981/LIQE.
+sible, 2) the visual distortions can be simulated efficiently
+and automatically, and 3) full-reference IQA models [64]
+are applicable and provide adequate quality approxima-
+1.Introduction
+tions. However, all these assumptions do not hold when
+it comes to realistic camera distortion (e.g., sensor noise,
+As a fundamental computational vision task, blind im-
+motion blurring or a combination of both). A different
+age quality assessment (BIQA) [63] aims to predict the
+set of training tricks have been explored, including trans-
+visual quality of a digital image with no access to the
+fer learning [17,76], meta learning [80], and contrastive
+underlying pristine-quality counterpart (if any). In the
+learning [40]. Emerging techniques that combine multiple
+age of deep learning, the development of BIQA can be
+datasetsforjointtraining[78]andthatidentifyinformative
+mainly characterized by strategies to mitigate the conflict
+samplesforactivefine-tuning[66]canalsobeseenasways
+between the large number of trainable parameters and the
+toconfrontthedatachallengeinBIQA.
+*Correspondingauthor. In this paper, we aim to accomplish something in the
+3202
+raM
+72
+]VC.sc[
+1v86941.3032:viXra
+---PAGE BREAK---
+samespirit,butfromadifferentmultitasklearningperspec- jointlyoptimizetheentiremethodonacombinationofthem
+tive. Weaskthekeyquestion: byminimizingaweightedsumofthreefidelitylosses[58],
+wherethelossweightingsareadjustedautomaticallybased
+Can BIQA benefit from auxiliary knowledge pro-
+onthetrainingdynamics[31]. Fromextensiveexperimen-
+videdbyothertasksinamultitasklearningsetting?
+talresults,wearriveatapositiveanswertothehighlighted
+Thisquestionisofparticularinterestbecausemanyhigh- question: BIQA can indeed benefit from both scene clas-
+levelcomputervisiontasks(e.g.,objectrecognition[8]and sification and distortion type identification. The resulting
+sceneclassification[5]),witheasier-to-obtainground-truth model,whichwenameLanguage-ImageQualityEvaluator
+labels, seem to be conceptually conflicting to BIQA. This (LIQE), not only outperforms state-of-the-art BIQA meth-
+is clearly illustrated in Fig. 1. Humans are able to “see ods[13,55,76,78]intermsofpredictionaccuracyonmulti-
+through” the Gaussian blur, and recognize effortlessly the pleIQAdatasets,butalsoexhibitsimprovedgeneralizabil-
+two parrots in (b). That is, if we would like to develop ityinthegroupmaximumdifferentiation(gMAD)competi-
+computational methods for the same purpose, they should tion[35]. Inaddition,weprovidequantitativeevidencethat
+rely on distortion-insensitive features, and thus be robust LIQEbetterrealignsMOSsfromdifferentIQAdatasetsin
+to such corruptions. This is also manifested by the com- acommonperceptualscale[48].
+monpracticeinvisualrecognitionthattreatssyntheticdis-
+tortions as forms of data augmentation [16]. In stark con- 2.RelatedWork
+trast,BIQAreliespreferentiallyondistortion-sensitivefea-
+tures to quantify the perceptual quality of images of vari- Inthissection,wegiveanoverviewofrecentprogressin
+ous semantic content. Ma et al. [37] proposed a cascaded BIQA,withanemphasisonnewparadigms.Wethenreview
+multitasklearningschemeforBIQA,butdidnotinvestigate CLIP [49] and its applications, and multitask learning in
+therelationshipsbetweenBIQAandhigh-levelvisiontasks. machinelearning.
+Fangetal.[9]includedsceneclassificationasonetask,but
+2.1.BIQA
+requiredmanuallyspecifyingtheparameters(i.e.,computa-
+tions)toshareacrosstasks,whichisdifficultandboundto Conventional BIQA either relied on hand-engineered
+besuboptimal. features in the form of natural scene statistics (NSS) [12,
+Takinginspirationfromrecentworkonvision-language 44–46] or shallow feature learning [18,69,71] in the form
+pre-training[49],weproposeageneralandautomatedmul- of codebooks. Deep learning takes advantage of the end-
+titasklearningschemeforBIQA,withanattempttoanswer to-end optimization of feature extraction and quality re-
+the above-highlighted question. Here, “automated” means gression,andhassignificantlyadvancedthefieldofBIQA.
+that the model parameter sharing for all tasks and the loss Over the years, BIQA methods have explored different
+weighting assigned to each task are determined automati- computational structures: generalized divisive normaliza-
+cally. Weconsidertwoadditionaltasks,sceneclassification tion[37],multi-levelfeatureaggregation[25],adaptivecon-
+and distortion type identification, the former of which is volution [55], and self-attention [13,19,70]; and objective
+conceptuallyconflictingtoBIQA,whilethelatterisclosely functions: ℓ -norm induced metric, fidelity-based ranking
+p
+related. We first summarize the scene category, distortion losses [58], Pearson linear correlation coefficient (PLCC),
+type, and quality level of an input image using a textual anddifferentiableapproximationstoSpearmanrankcorre-
+template. For example, Fig. 1 (c) may be described as “a lation coefficient (SRCC) [3], and generalized correlation
+photoofacityscapewithGaussianblur artifacts,whichis lossforacceleratedconvergence[24].
+of bad quality.” We then employ the contrastive language- NewparadigmsforBIQAflourishinrecentyears, aim-
+imagepre-training(CLIP)[49],ajointvisionandlanguage ing at exploring promising directions of next-generation
+model trained with massive image-text pairs, to obtain the BIQA. Representative work includes: patch-to-picture
+visual and textual embeddings. The joint probability over learningforlocalqualityprediction[72],activelearningfor
+thethreetaskscanbecomputedfromthecosinesimilarities worthy sample identification [65,66], unified optimization
+betweentheimageembeddingandallcandidatetextualem- for cross-distortion scenarios [78], meta-learning for fast
+beddings1. We marginalize the joint distribution to obtain adaptation[80],continuallearningforstreamingdistortions
+the marginal probability for each task, and further convert [29,39,74,77],andperceptualattacksforrobustnessevalu-
+the discretized quality levels to a continuous quality score ation[75]. Inthispaper, weleveragemultitasklearningto
+usingthemarginaldistributionastheweighting. facilitateauxiliaryknowledgetransfer.
+We supplement existing IQA datasets [7,11,17,22,27,
+54] with scene category and distortion type labels, and 2.2.CLIPApplications
+1We specify nine scene categories, eleven distortion types, and five CLIPhasshowngreatpromisetoassistabroadscopeof
+qualitylevels,givingriseto495textualdescriptions/embeddingsintotal. vision tasks. Originally, Radford et al. [49] leveraged 400
+---PAGE BREAK---
+Textual Templates
+aa pphhoottoo ooff aa((nn)) {{ss}} wwiitthh
+{{dd}} aarrttiiffaaccttss,, wwhhiicchh iiss ooff Language TTeexxttuuaall
+{{cc}} qquuaalliittyy.. Encoder EEmmbbeeddddiinnggss o C M Scene category
+Input Image
+SSuubb--IImmaaggeess
+E
+I
+n
+m
+c
+a
+o
+g
+d
+e
+e r EEmm
+VV
+bbee
+iiss
+dd
+uu
+dd
+aa
+ii
+ll
+nn ggss
+ytir
+ali mi S e
+nis
+x a mtf o
+S
+n oit
+a zil a ni
+gr a
+Di
+p
+p
+s
+r
+r
+t
+o
+o
+o
+b
+b
+rt
+a
+a
+io
+b
+b
+n
+i
+i
+l
+l
+i
+i
+t
+t
+t
+y
+y
+y
+pe
+Weighted Th
+F
+u
+i L d
+rs
+o e
+t
+s l
+o
+i s t
+n
+y
+e 's
+Summation Model
+Quality level Quality
+probability score
+Figure2.SystemdiagramoftheproposedLIQE.
+millionimage-textpairstopre-trainafamilyofCLIPmod- its conceptual simplicity, computational convenience, and
+els, which present remarkable zero-shot transfer ability to highefficiency.
+a wide range of downstream vision tasks. Zhou et al. [79]
+suggestedprompttuningtoimprovetransfereffectiveness, 3.LIQEfromMultitaskLearning
+atthecostoflanguageinterpretability. Shortlyafteritsin-
+Inthissection,wefirstpresentsomepreliminariesofthe
+ception, CLIP has found its way to (open-vocabulary) se-
+problemformulation. Wethendescribeageneralandauto-
+manticsegmentation[23,68]andobjectdetection[15,26].
+matedmultitasklearningschemeforBIQAbasedonvision-
+Vinker et al. [60] found a novel use of CLIP for object
+languagecorrespondence,followedbyspecificationsofloss
+sketchingwithexcellentunderstandingofobjectsemantics.
+functionstodrivetheend-to-endoptimization. Thesystem
+Closesttoours,Wangetal.[62]assumedCLIPmodels
+diagramofLIQEisshowninFig.2.
+tobeinherentlyquality-aware, andadoptedthemtoassess
+image quality and aesthetics via prompt engineering. Our
+3.1.Preliminaries
+method differs significantly from theirs [62] both concep-
+tually and computationally. We exploit CLIP in the multi- Givenanimagex∈RN thatmayundergoseveralstages
+task learning setting to aid BIQA by auxiliary knowledge of degradations, the goal of a BIQA model qˆ : RN (cid:55)→ R
+transfer. Moreover, we fine-tune the CLIP model instead is to predict the perceptual quality of x, close to its MOS
+ofprompttuningformuchbetterqualitypredictionperfor- q(x) ∈ R. WealsoworkwithaLikert-scaleoffivequality
+mancewithoutsacrificinglanguageinterpretability. levels [11,54]: c ∈ C = {1,2,3,4,5} = {“bad”, “poor”,
+“fair”,“good”,“perfect”},andrelatectoqˆby
+2.3.MultitaskLearning
+C
+Multitask learning as a specific case of multi-objective (cid:88)
+qˆ(x)= pˆ(c|x)×c, (1)
+optimization [42] typically improves task accuracy, mem-
+c=1
+ory cost, and inference time through shared computa-
+tion and information across tasks. Existing methods dif- where C = 5 is the number of quality levels and pˆ(c|·) is
+fer mainly in two design choices: model parameter shar- themarginalprobabilityofctobeestimated.
+ing and loss weighting. Instead of manually specifying Apart from BIQA, we also include a conceptually con-
+which parameters to share [1,21,43] or learning to deter- flictingtask-sceneclassificationandacloselyrelatedtask-
+mine task specific parameters with a combinatorial com- distortiontypeidentification. Weconsiderninescenecate-
+plexity [41,51,56,59,61], we assume all parameters in gories: s∈S ={“animal”,“cityscape”,“human”,“indoor
+the image encoder of LIQE are shared, whose capacity is scene”,“landscape”,“nightscene”,“plant”,“still-life”,and
+dynamicallyallocatedtoeachtaskduringend-to-endopti- “others”}.Animagemaycontainmultiplescenelabels.We
+mization. For loss weighting, Sener et al. [52] and Lin et do not discriminate between synthetic and realistic distor-
+al.[28]castmultitasklearningasmulti-objectiveoptimiza- tions,andinsteadidentifythedominantdistortionintheim-
+tion, and solved for the optimal loss weighting according age: d ∈ D = {“blur”, “color-related”, “contrast”, “JPEG
+totheKarush-Kuhn-Tucherconditions. Liuetal.[30]im- compression”, “JPEG2000 compression”, “noise”, “over-
+plementedanautomatedweightingschemebasedonmodel exposure”, “quantization”, “under-exposure”, “spatially-
+agnostic meta learning [10], which allows specification of localized”,and“others”}withelevenintotal. Accordingto
+primary (i.e., the most important) tasks. Other effective ourcharacterization,the“others”categoryincludesimages
+heuristics for loss weighting include learning task uncer- withnodistortions(i.e.,ofpristinequality). Itisthennatu-
+tainty[20],gradientnormalization[6],andlossdescending ral to create a textual template to put together labels from
+rate[31]. Inthispaper,weadoptthemethodin[31]dueto the three tasks: “a photo of a(n) {s} with {d} artifacts,
+---PAGE BREAK---
+which is of {c} quality”, and we have 5×9×11 = 495 Under the Thurstone’s model [57], we estimate the proba-
+candidatetextualdescriptions. bilityofxperceivedbetterthanyas
+3.2.Vision-LanguageCorrespondence (cid:18) (cid:19)
+qˆ(x)−qˆ(y)
+pˆ(x,y)=Φ √ , (5)
+Joint Probability over Multiple Tasks. The proposed 2
+LIQE relies on a pre-trained CLIP model [49] for feature
+where Φ(·) is the standard Normal cumulative distribution
+embeddings. CLIP consists of an image encoder f :
+ϕ
+RN (cid:55)→RK andalanguageencoderg :T (cid:55)→RK,param- function, and the variance is fixed to one. We adopt the
+φ
+fidelityloss[58]asthestatisticaldistancemeasure:
+eterizedbyϕandφ,respectively,whereT denotesthetext
+corpus. Notethatf ϕ andg φ sharethesamefeaturedimen- (cid:112)
+ℓ (x,y;θ)=1− p(x,y)pˆ(x,y)
+sionbydesign.Asalsopartofthemodeldesign,f accepts q
+ϕ
+(cid:112)
+inputimageswithafixedspatialsize(i.e.,224×224×3).A − (1−p(x,y))(1−pˆ(x,y)). (6)
+na¨ıve resizing (e.g., by bilinear interpolation) may change
+the perceptual quality, which corresponds to adjusting the LossforSceneClassification. Inoursetting,animagecan
+effectiveviewingdistance. Asaresult,weprefercropping be assigned to one or more scene categories, leading to a
+U sub-imagesfromx,andobtainthevisualembeddingma- multi-label classification problem. Thus, we compute an
+trixF(x)∈RU×K. Similarly,givenatotalofV candidate averageofS binaryfidelitylosses:
+textual descriptions by the lower-cased byte pair encoding
+(cid:18)
+(BPE)[53],weusethelanguageencodertoobtainthetex- 1 (cid:88) (cid:112)
+ℓ (x;θ)= 1− p(s|x)pˆ(s|x)
+tualembeddingmatrixG(x)∈RV×K,whereV =495. s |S|
+s∈S
+We then compute the cosine similarity between the vi- (cid:19)
+(cid:112)
+sualembeddingoftheu-thsub-imageF (asarowvector − (1−p(s|x))(1−pˆ(s|x)) , (7)
+u•
+and for 1 ≤ u ≤ U) and the v-th candidate textual em-
+beddingG (correspondingtoaparticularsetof{c,s,d}),
+v• wherep(s|x) = 1ifxisinthescategoryandzeroother-
+averaging across U sub-images to obtain the image-level (cid:80)
+wise. p(s|x)=S,where1≤S ≤|S|isthenumberof
+s
+correspondencescore:
+targetcategoriestowhichxbelongs.pˆ(s|x)isthemarginal
+U ⊺ probability computed from Eq. (3). We also try a softmax
+logit(c,s,d|x)= 1 (cid:88) F u• (x)G v• (x) . (2) lossformulation:
+U ∥F (x)∥ ∥G (x)∥
+u• 2 v• 2
+u=1 (cid:32) (cid:33)
+After corresponding the image to all candidate textual (cid:88)(cid:112)
+ℓ (x;θ)= 1− p(s|x)pˆ(s|x) , (8)
+s
+descriptions,weapplyasoftmaxfunctiontocomputeajoint
+s∈S
+probabilitywithalearnabletemperatureparameterτ :
+1
+where equal probabilities are assigned to the target scene
+exp(logit(c,s,d|x)/τ )
+pˆ(c,s,d|x)= 1 . (3) categories with (cid:80) p(s|x) = 1. Similar results are ob-
+(cid:80) exp(logit(c,s,d|x)/τ ) s
+c,s,d 1 tained,whichweattributetotherelativelysimplesettingof
+Ideally, we shall minimize the statistical distance between oursceneclassificationproblemwithonlyninecategories.
+the predicted joint probability and the ground-truth joint LossforDistortionTypeIdentification. Becauseweonly
+probabilityp(c,s,d|x)foroptimizingtheparametervector consider the dominant distortion type in x, distortion type
+θ = {ϕ,φ,τ}. However, p(c,s,d|x) may not be inferred identification can be formulated as a standard multi-class
+accurately due to the fact that existing IQA datasets only classificationproblem. Weusethemulti-classfidelityloss:
+providecontinuousqualityscoresinsteadofdiscretequality
+levels. Moreover,differentIQAdatasetshavedifferentper-
+(cid:32) (cid:33)
+ceptual scales due to differences in subjective testing [78], (cid:88)(cid:112)
+ℓ (x;θ)= 1− p(d|x)pˆ(d|x) , (9)
+d
+whichfurthercomplicatesqualityscore-to-levelconversion.
+d∈D
+LossforBIQA.Givenpˆ(c,s,d|x),wemarginalizeittoob-
+tainpˆ(c|x),andcomputethequalityestimateqˆ(x) ∈ Rby where p(d|x) = 1 if x contains the d artifacts, and zero
+Eq. (1). We consider the pairwise learning-to-rank model otherwise. pˆ(d|x) is computed similarly by marginalizing
+estimationforBIQA.Specifically,foranimagepair(x,y) thejointprobabilityinEq.(3).
+fromthesameIQAdataset,wecomputeabinarylabelac- Final Loss for Multitask Learning. Similar to [78], we
+cordingtotheirground-truthMOSs: choosetojointlytrainaBIQAmodelonM (M ≥ 2)IQA
+(cid:40) datasets. At the t-th training iteration and from the m-th
+1 ifq(x)≥q(y)
+p(x,y)= . (4) dataset,wesampleamini-batchB(m),andformallpossible
+0 otherwise t
+pairs of images with ground-truths (by Eq. (4)), which are
+---PAGE BREAK---
+Table1.MedianSRCCandPLCCresultsacrosstensessionsalongwiththestandarddeviationinthebracket.CLIVEstandsfortheLIVE
+ChallengeDatabase.Thetoptworesultsarehighlightedinbold.
+Dataset LIVE[54] CSIQ[22] KADID-10k[27] BID[7] CLIVE[11] KonIQ-10k[17]
+Criterion SRCC
+NIQE 0.908(±0.017) 0.631(±0.038) 0.389(±0.019) 0.573(±0.044) 0.446(±0.065) 0.415(±0.019)
+ILNIQE 0.887(±0.032) 0.808(±0.039) 0.565(±0.013) 0.548(±0.044) 0.469(±0.063) 0.509(±0.021)
+Ma19 0.922(±0.024) 0.926(±0.017) 0.465(±0.019) 0.373(±0.059) 0.336(±0.038) 0.360(±0.013)
+PaQ2PiQ 0.544(±0.033) 0.697(±0.040) 0.403(±0.021) 0.719(±0.043) 0.732(±0.036) 0.722(±0.012)
+KonCept 0.673(±0.040) 0.631(±0.064) 0.503(±0.025) 0.816(±0.029) 0.778(±0.024) 0.911(±0.005)
+MUSIQ 0.837(±0.011) 0.697(±0.040) 0.572(±0.027) 0.744(±0.038) 0.785(±0.029) 0.915(±0.003)
+DBCNN 0.963(±0.012) 0.940(±0.015) 0.878(±0.023) 0.864(±0.016) 0.835(±0.022) 0.864(±0.007)
+HyperIQA 0.966(±0.012) 0.934(±0.031) 0.872(±0.017) 0.848(±0.033) 0.855(±0.021) 0.900(±0.006)
+TreS 0.965(±0.019) 0.902(±0.041) 0.881(±0.019) 0.853(±0.031) 0.846(±0.020) 0.907(±0.007)
+UNIQUE 0.961(±0.005) 0.902(±0.052) 0.884(±0.013) 0.852(±0.027) 0.854(±0.020) 0.895(±0.008)
+LIQE 0.970(±0.004) 0.936(±0.025) 0.930(±0.009) 0.875(±0.020) 0.904(±0.014) 0.919(±0.004)
+Criterion PLCC
+NIQE 0.904(±0.089) 0.719(±0.022) 0.442(±0.019) 0.618(±0.045) 0.507(±0.054) 0.438(±0.015)
+ILNIQE 0.894(±0.025) 0.851(±0.029) 0.611(±0.027) 0.494(±0.046) 0.518(±0.051) 0.534(±0.020)
+Ma19 0.923(±0.019) 0.929(±0.011) 0.501(±0.013) 0.399(±0.059) 0.405(±0.033) 0.398(±0.009)
+PaQ2PiQ 0.558(±0.023) 0.766(±0.028) 0.448(±0.012) 0.700(±0.032) 0.755(±0.022) 0.716(±0.009)
+KonCept 0.619(±0.039) 0.645(±0.043) 0.515(±0.018) 0.825(±0.026) 0.799(±0.016) 0.924(±0.003)
+MUSIQ 0.818(±0.011) 0.766(±0.028) 0.584(±0.016) 0.774(±0.030) 0.828(±0.017) 0.937(±0.003)
+DBCNN 0.966(±0.010) 0.954(±0.013) 0.878(±0.022) 0.883(±0.017) 0.854(±0.015) 0.868(±0.006)
+HyperIQA 0.968(±0.011) 0.946(±0.022) 0.869(±0.018) 0.868(±0.027) 0.878(±0.015) 0.915(±0.004)
+TreS 0.963(±0.016) 0.923(±0.031) 0.879(±0.019) 0.871(±0.028) 0.877(±0.016) 0.924(±0.006)
+UNIQUE 0.952(±0.007) 0.921(±0.048) 0.885(±0.011) 0.875(±0.019) 0.884(±0.014) 0.900(±0.005)
+LIQE 0.951(±0.006) 0.939(±0.024) 0.931(±0.009) 0.900(±0.016) 0.910(±0.013) 0.908(±0.002)
+collectivelydenotedbyP(m). Wecombine{B(m)}M and 4.Experiments
+t t i=1
+{P(m)}M toformB andP ,respectively,basedonwhich
+t i=1 t t Inthissection, wefirstpresenttheexperimentalsetups,
+wedefinethefinallossasalinearlyweightedsummationof
+upon which we compare LIQE with several state-of-the-
+thethreeindividuallosses:
+artBIQA methods. We thenevaluateLIQE’s abilityto re-
+1 (cid:88) alignMOSsfromdifferentdatasetsqualitativelyandquan-
+ℓ(B,t;θ)= λ (t)ℓ (x,y;θ)+
+|P| q q titatively. The rationality of each design choice is verified
+(x,y)∈P throughaseriesofablationstudies. Finally,weprovidean
+1 (cid:88)(cid:0) λ (t)ℓ (x)+λ (t)ℓ (x) (cid:1) . (10) analysisoftaskrelationships.
+|B| s s d d
+x∈B
+4.1.ExperimentalSetups
+Theweightingvectorλ(t)=[λ (t),λ (t),λ (t)]⊺atthet-
+q s d
+We conduct experiments on six IQA datasets, among
+thiterationcanbeautomaticallycomputedaccordingtothe
+whichLIVE[54],CSIQ[22],andKADID-10k[27]contain
+relativedescendingrate[31]:
+synthetic distortions, while LIVE Challenge [11] (denoted
+exp(w (t−1)/τ ) ℓ (t−1) as CLIVE in Table 1), BID [7], and KonIQ-10K [17] in-
+λ (t)= j 2 ,w (t−1)= j ,
+j (cid:80) exp(w (t−1)/τ ) j ℓ (t−2) clude realistic distortions. We randomly sample 70% and
+i i 2 j
+(11) 10%imagesfromeachdatasettoconstructthetrainingand
+validation set, respectively, leaving the remaining 20% for
+where i,j ∈ {q,s,d}, and τ is another fixed temperature testing. Regarding the three datasets with synthetic distor-
+2
+parameter. When τ is sufficiently large, we approach a tions, we split the train/val/test sets according to the refer-
+2
+uniform distribution, where different losses are weighted ence images in order to ensure content independence. We
+equally. In our experiments, we follow the suggestions repeat this procedure ten times, and report median SRCC
+in [31], and compute w (t−1) through the moving aver- andPLCCresultsaspredictionmonotonicityandprecision
+j
+agelossovertherecentiterationsineachepoch. measures,respectively.
+---PAGE BREAK---
+WeadoptViT-B/32[49]asthevisualencoderandGPT- Table2. SRCCresultsonthethreeIQAdatasetsunderthecross-
+2 [50] with a base size of 63M parameters as the text en- datasetsetup.Thesubscripts“s”and“r”standformodelstrained
+onKADID-10K[27]andKonIQ-10K[17],respectively. Bestre-
+coder. We train the model by minimizing the objective in
+sultsarehighlightedinbold.
+Eq. (10) using AdamW [34] with a decoupled weight de-
+cay regularization of 10−3. The initial learning rate is set
+to 5 × 10−6, which is scheduled by a cosine annealing Dataset TID2013[47] SPAQ[9] PIPAL [14]
+NIQE 0.314 0.578 0.153
+rule [33]. We optimize LIQE for 80 epochs with a mini-
+DBCNN 0.471 0.801 0.413
+batch size of 4 on the LIVE, CSIQ, BID, and LIVE Chal- r
+DBCNN 0.686 0.412 0.321
+lenge datasets, andsize of 16 on KonIQ-10kand KADID- s
+PaQ2PiQ 0.423 0.823 0.400
+10k. During training and inference, we randomly crop 3
+MUSIQ 0.584 0.853 0.450
+and15sub-imageswithaspatialsizeof224×224×3from r
+UNIQUE 0.768 0.838 0.444
+originalimageswithoutchangingtheiraspectratios.Allex-
+LIQE 0.811 0.881 0.478
+perimentsareconductedonasingleNVIDIAGeForceRTX
+3090GPU.
+4.2.MainResults KADID-10k [27] (commonly regarded as the most chal-
+lengingBIQAbenchmarkwithsyntheticdistortions),which
+We compare the performance of the proposed LIQE
+verifiestheeffectivenessoftheproposedmultitasklearning
+against three opinion-unaware BIQA models, including
+schemebasedonthevision-languagecorrespondence.
+NIQE [45], ILNIQE [73], and Ma19 [38], and seven data-
+drivenDNN-basedmethods,includingPaQ2PiQ[72],Kon- 4.3.Cross-DatasetEvaluation
+Cept [17], MUSIQ [19], DBCNN [76], HyperIQA [55],
+We compare the generalizability of LIQE against com-
+TreS [13], and UNIQUE [78]. For competing models,
+petitive BIQA models in a more challenging cross-dataset
+we either directly adopt the publicly available implemen-
+setting. Specifically,weemploythefullTID2013[47]and
+tations [4, 17, 19, 72], or re-train them on our datasets
+SPAQ[9]asthetestsets,whichcontainsyntheticandrealis-
+with the training codes provided by the respective au-
+ticcameradistortions,respectively.Inaddition,wealsotest
+thors[13,55,76,78].DBCNN,HyperIQA,andTreSaresep-
+BIQAmodelsusingimagesfromthetrainingset2ofPIPAL,
+arately trained on each individual dataset, while UNIQUE
+whose MOSs are publicly available [14]. PIPAL gathers
+is jointly trained on six datasets. We summarize the me-
+and annotates images enhanced by various image restora-
+dian SRCC and PLCC results across ten sessions in Ta-
+tion algorithms. The introduced algorithm-dependent dis-
+ble1,fromwhichwedrawseveralinsightfulobservations.
+tortions, especially thosearising fromgenerative adversar-
+First, although opinion-unaware methods aim ambitiously
+ial network (GAN)-based methods, appear quite different
+for handling arbitrary distortions, they only perform well
+fromthosecoveredinthesixdatasetsdescribedinSec.4.1.
+on two legacy datasets LIVE [54] and CSIQ [22], which
+It is clear from Table 2 that only UNIQUE [78] and LIQE
+containthemostbasicdistortionsinthefieldofIQA.Sec-
+are capable of handling both synthetic and realistic distor-
+ond,despitebeingtrainedonarelativelylarge-scaledataset,
+tions well with single sets of parameters, which highlights
+PaQ2PiQ [72] only presents reasonable quality prediction
+thepromiseofthejointtrainingonmultipledatasets. Due
+accuracy on datasets with realistic distortions [7,11,17].
+tothesignificantdistributionalshiftsindistortionpatterns,
+Equipped with more sophisticated backbone networks and
+none of the tested methods presents promising results on
+trainedonKonIQ-10k[17],KonCept[17]andMUSIQ[19]
+PIPAL [14], suggesting that task-specific model training
+deliver better performance. However, neither of them
+maybeaviableoptiontohandlesuchalgorithm-dependent
+presentspromisinggeneralizationcapabilitiestowardscom-
+distortions. Nevertheless, LIQE achieves a slightly higher
+plexsyntheticdistortionsinKADID-10k[27],demonstrat-
+SRCC result, which we believe is attributed to the better
+ingthechallengesinhandlingcross-distortionscenarios.
+commonsenseknowledgeofvisualqualitylearnedfromthe
+Beingseparatelytrainedoneachindividualdatasetwith
+vision-languagecorrespondence.
+a separate group of parameters, DBCNN [76], Hyper-
+IQA [55], and TreS [13] achieve promising performance 4.4.RealignmentofQualityAnnotations
+on all six datasets. The pairwise learning-to-rank train-
+ing strategy enables UNIQUE [78] and LIQE to learn Despitethepromisingperformanceoneachindividual
+from multiple datasets simultaneously with a single set dataset, it is unclear whether the proposed LIQE suffices
+of weights. Their competitive performance against the to realign well the quality annotations from different IQA
+separately trained BIQA methods is clearly demonstrated.
+2WeareintendedtoparticipateintheNTIREchallengecompetition,
+Moreover,LIQEoutperformsUNIQUEwithclearmargins
+whereevaluationsonthevalidationandtestsetscanonlybeperformed
+onthethreedatasetswithrealisticdistortions[7,11,17]and onlinebyregisteredparticipants.
+---PAGE BREAK---
+Best LIQE Best LIQE Best UNIQUE Best UNIQUE
+Fixed UNIQUE Fixed UNIQUE Fixed LIQE Fixed LIQE
+Worst LIQE Worst LIQE Worst UNIQUE Worst UNIQUE
+(a) (b) (c) (d)
+Figure3.gMADcompetitionresultsbetweenUNIQUE[78]andLIQE.(a)FixedUNIQUEatthelow-qualitylevel.(b)FixedUNIQUEat
+thehigh-qualitylevel.(c)FixedLIQEatthelow-qualitylevel.(d)FixedLIQEatthehigh-qualitylevel.
+Table 3. Median SRCC results across ten sessions in the multi- ent sessions of subjective testing [54] or via different test-
+datasetrealignmentexperiment. ing methodologies [48] are not directly comparable. This
+hindersdirectcombinationofMOSsfromdifferentdatasets
+Method UNIQUE LIQE for training and evaluation. To test quantitatively the per-
+SRCC 0.851 0.879 ceptualscalerealignmentperformanceofLIQE,wefollow
+the method in [54], and sample 150 images from the six
+datasets, on which we conduct a separate perceptual scale
+datasets in a common perceptual scale. In this subsection, realignmentexperimenttoobtaintherealignedMOSs. Af-
+weconducttwosessionsofexperimentstoprobethisques- ter that, we fit six monotonic nonlinear mapping functions
+tionbothqualitativelyandquantitatively. to compute the realigned MOSs for all six datasets sepa-
+Qualitative Results. We rely on the gMAD [35] compe- rately. WelistinTable3themedianSRCCresultsofLIQE
+titiontoobtainqualitativeresults,whichseekspairsofim- and UNIQUE [78] on the same test sets used in Sec. 4.2.
+agesthatareestimatedtobeofsimilarqualitybyonemodel WefindthatLIQEachievesahigherSRCC.
+but of substantially different quality according to another In summary, we show convincingly that the proposed
+model.Asaresult,atleastoneofthetwomodelswillbefal- multitask learning scheme enabled by the vision-language
+sifiedwithinconsistentjudgmentsagainsthumanopinions. correspondence improves the perceptual scale realignment
+We combine the full Waterloo Exploration Database [36] performance on top of the pairwise learning-to-rank train-
+andSPAQ[9]tobuildagMADplaygroundwithbothreal- ingstrategy(usedbybothUNIQUEandLIQE).
+isticandsyntheticdistortions.WeletLIQEcompeteagainst
+4.5.AblationStudies
+UNIQUE [78], both of which are trained jointly on all six
+datasets stated in Sec. 4.1. As shown in Fig. 3, UNIQUE We conduct a series of ablation studies to verify the
+makessimilarqualitypredictionsforpairsofimagesin(a) design rationality of LIQE following the setups in Sec. 4.
+and(b),whichisclearlyinconsistentwithhumanopinions We first (1) implement a pre-trained CLIP baseline which
+as well as quality predictions by LIQE. When the roles of adopts a Likert-scale of two quality levels as in [62], i.e.,
+the two models switch, UNIQUE claims that the top im- c ∈ C = {1,2} = {“bad”, “good”}, and also (2) fine-
+age in the pair of (c) is of higher quality than the bottom tune it on IQA data

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "D:\work\VIVOSkinExpe\deepskin\_rayson_resolve4.py", line 126, in <module>
+    main()
+    ~~~~^^
+  File "D:\work\VIVOSkinExpe\deepskin\_rayson_resolve4.py", line 103, in main
+    print('    cr sim=%.2f | %s | %s | %s' % (r['sim'], r['doi'], r['year'], r['title'][:70]), flush=True)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'gbk' codec can't encode character '\xa0' in position 106: illegal multibyte sequence

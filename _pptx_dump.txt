@@ -1,0 +1,745 @@
+============================================================
+SLIDE 1  layout=DEFAULT
+============================================================
+  [shape type=AUTO_SHAPE (1) name='Text 0']
+    About Me
+  [shape type=AUTO_SHAPE (1) name='Text 3']
+    ：（+86） 198-8316-2352
+    ：kenzie123@foxmail.com | 22330091@zju.edu.cn
+  [shape type=LINE (9) name='直接连接符 7']
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Master candidate in Institute of Optical Engineering, Zhejiang University. My main research focuses on Color Science, specifically Skin Perception, supervised by professor Ming Ronnier Luo.
+    
+    Bachelor degree in Institute of Optical Engineering, Zhejiang University. My main research focuses on Remote Sensing, specifically Characteristic  Parameter Retrieval based on Star-borne LIDAR, supervised by professor Dong Liu.
+    
+    Language proficiency:
+    IELTS: Overall 7.0 (Test Date: 2025.8.14, Listening: 7.5, Reading: 7.0, Writing: 7.0, Speaking: 6.0)
+    TOFEL iBT: Overall 99 (Test Date: 2025.10.18, Listening: 24, Reading: 26, Speaking: 25, Writing:24)
+    
+    Relevant Courses: 
+    Calculus, Linear Algebra, Discrete Mathematics, Probability and Mathematical Statistics, Electronic Fields & Waves,  Applied Optics (Theory & Lab), Physical Optics (Theory & Lab), Optoelectronics, Opto-mechanical Structure Design, Electronic circuit and Analog Electronic Technology, Machine Vision and Image Processing, Electric System Design
+     
+    Skills:
+    Optimization (PCA/ICA/MNF/SVM/ANN/SID/SVM), Numerical Analysis (Monte Carlo Simulation, etc.) Statistical Methods (hypothesis testing, etc), Tools (Android Studio, MATLAB App Designer, EEG and Eye-tracker, Blender, SPSS, Atlas.ti, scikit-learn, Statsmodels,OpenCV, etc)
+    
+    
+  --- NOTES ---
+    N| 
+============================================================
+SLIDE 2  layout=DEFAULT
+============================================================
+  [shape type=AUTO_SHAPE (1) name='Text 0']
+    Researching Experience
+  [shape type=LINE (9) name='直接连接符 7']
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Research on Skin Color Impressions
+    
+    Research on Optical Characteristics Retrieval Based on ICESat-2 Satellite
+    
+    
+    
+    Publications
+    1. Qin, B., Luo, M. R., & Zhu, Y. (Accepted). Skin Impression Modeling Across Different Skin Types Under Different Scenes. Submitted to Color Research & Application
+    2. Qin, B., Zhu, Y., & Luo, M. R. (Presented). Skin color preference under multiple scene demand. To be presented at the 33rd IS&T Color and Imaging Conference (IS&T- CIC33), 2025.
+    3. Qin, B., Zhu, Y., Wang, L., & Luo, M. R. (In press). The Impact of Lightness on the Preferred Center of Skin Color. In Lecture Notes in Electrical Engineering (LNEE), Springer.
+    4. Qin, B., Zhu, Y., & Luo, M. R. (Presented). Skin Color Preference of Multiple Ethnic Groups. In 2026 International Conference on Display Technology (ICDT 2026), Springer.
+    5. Luo, M. R., Chen, L., Lou, Y., Zhu, Y., Bao, W., & Qin, B.* (Accepted). Skin impression colour management system. Submitted to the 34th IS&T Color and Imaging Conference (CIC34), 2026.
+    
+    Academic Service
+    Reviewer for IS&T Color and Imaging Conference (CIC)
+    
+    
+    
+  --- NOTES ---
+    N| 
+============================================================
+SLIDE 3  layout=仅标题
+============================================================
+  [shape type=TEXT_BOX (17) name='文本框 1']
+    Researching Experience I
+    Skin Color Preference and Impressions
+  --- NOTES ---
+    N| 
+  [layout-shape '标题 1'] 单击此处编辑母版标题样式
+============================================================
+SLIDE 4  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='文本框 34']
+    Investigate lightness normalization for skin color research → Exp.1
+  [shape type=TEXT_BOX (17) name='文本框 36']
+    Screen variables significantly affecting skin color impression → Exp.2
+  [shape type=TEXT_BOX (17) name='文本框 38']
+    Build a skin color impression database under complex conditions → Exp.3
+  [shape type=TEXT_BOX (17) name='文本框 39']
+    Develop a predictive model for skin color impression under complex conditions
+    
+  [shape type=TEXT_BOX (17) name='文本框 40']
+    Research Experiences
+  --- NOTES ---
+    N| 针对这些问题，本研究确立了以下4研究问题，并据此设计了3个实验①探究针对肤色研究的明度归一化方式②筛选对肤色印象显著的变量③
+    N| 建立复杂条件下肤色印象数据库④建立复杂条件下的肤色印象评价模型 四个目标（Research Question）
+    N| 
+    N| 
+============================================================
+SLIDE 5  layout=空白
+============================================================
+  [shape type=PICTURE (13) name='图片 2']
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Methodology
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Acquisition
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Rendering
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Psychophysical Experiment
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Data Analysis
+  [shape type=PICTURE (13) name='图片 9']
+  [shape type=PICTURE (13) name='图片 10']
+  [shape type=PICTURE (13) name='图片 12']
+  [shape type=PICTURE (13) name='图片 12']
+  [shape type=PICTURE (13) name='图片 58']
+  [shape type=PICTURE (13) name='图片 14']
+  [shape type=PICTURE (13) name='图片 15']
+  [shape type=PICTURE (13) name='图片 2']
+  [shape type=PICTURE (13) name='图片 17']
+  [shape type=PICTURE (13) name='图片 14']
+  [shape type=AUTO_SHAPE (1) name='圆角矩形 19']
+    Real scenes: various scene types
+  [shape type=AUTO_SHAPE (1) name='圆角矩形 20']
+    Lab: various illuminance levels and CCTs
+  [shape type=TEXT_BOX (17) name='文本框 21']
+    Different ethnicities & lightness levels
+  [shape type=TEXT_BOX (17) name='文本框 23']
+    Repeatability Analysis
+  [shape type=TEXT_BOX (17) name='文本框 24']
+    50% Acceptability Ellipse
+  [shape type=TEXT_BOX (17) name='文本框 25']
+    Univariate analysis, cross—experiment comparison
+  [shape type=TEXT_BOX (17) name='文本框 1']
+    Dark room, 40 cm from screen, fully adapted
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    6—point categorical judgment
+  [shape type=TEXT_BOX (17) name='文本框 11']
+    1 original → 33 rendered images
+  [shape type=TEXT_BOX (17) name='文本框 22']
+    Camera & display characterization completed
+  [shape type=TEXT_BOX (17) name='文本框 26']
+    Simultaneous capture of scene illumination & model skin reflectance
+  [shape type=TEXT_BOX (17) name='文本框 27']
+    Randomized presentation across conditions
+  [shape type=TEXT_BOX (17) name='文本框 28']
+    Univariate analysis of impression center distributions
+  --- NOTES ---
+    N| 如图是总体的研究方法，主要包括图像采集、图像渲染、心理物理学实验、数据分析四个方面。
+    N| 图像采集目的是获得仅单一变量变化的原始图片
+    N| 图像渲染目的是将一张原始图片更改肤色形成一组图片用以给被试打分
+    N| 心理物理学实验的目的是为每一张渲染图像获取被试主观数据
+    N| 数据分析目的是从被试主观数据中获取肤色印象中心，并针对每一种拍摄条件进行对比分析
+    N| 
+    N| 
+    N| 
+    N| 
+============================================================
+SLIDE 6  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Exp.1: Skin Color Preference Under Different Display Luminances — Design
+  [shape type=TABLE (19) name='表格 1']
+    [TABLE 4x4]
+      | Mean | Max | Min
+    18 gray patches | 0.622  | 1.449  | 0.289 
+    24 standard patches | 0.693  | 1.138  | 0.205 
+    2 skin color patches | 0.520 | 0.532 | 0.016
+  [shape type=PICTURE (13) name='图片 7']
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Fig.3 Stimulus images at one lightness level on CIE a*b* plane
+  [shape type=PICTURE (13) name='图片 19']
+  [shape type=PICTURE (13) name='图片 2']
+  [shape type=TEXT_BOX (17) name='文本框 20']
+    Fig.1 Experiment Interface
+  [shape type=TEXT_BOX (17) name='文本框 21']
+    Fig.2 MCDM values for 8 CIELAB lightness levels
+  [shape type=TABLE (19) name='表格 22']
+    [TABLE 2x2]
+    Intra—STRESS (%) | Inter—STRESS (%)
+    14.2 | 38.6
+  [shape type=TEXT_BOX (17) name='文本框 23']
+    Table 2: STRESS analysis results
+  [shape type=TEXT_BOX (17) name='文本框 2']
+    Table 1: GOG—predicted vs. measured XYZ color differences
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    Note: CIEDE2000=1 = JND; CIEDE2000=2 = acceptable. Intra—STRESS < 20% indicates good repeatability.
+  --- NOTES ---
+    N| 为明确肤色研究中合适的归一化方式 实验一 使用一张原图，先将图片整体拉伸至8个不同明度等级，再将每个明度等级的图片肤色渲染至不同色坐标，分别开展心理物理学实验。 
+    N| 图1为实验界面，图3为L*=50时的渲染图
+    N| 表1为显示器特征化结果
+    N| 图2、表2为被试差异性分析
+    N| 
+    N| 
+    N| 
+    N| 
+============================================================
+SLIDE 7  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Exp.1: Skin Color Preference Under Different Display Luminances — Results
+  [shape type=TEXT_BOX (17) name='文本框 26']
+    Fig.1 Ellipses at different CIELAB lightness levels. (a) Absolute; (b) Relative coordinates
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    Fig.2 Linear fit of ellipse center trends at different lightness levels
+  [shape type=PICTURE (13) name='图片 49']
+  [shape type=PICTURE (13) name='图片 8']
+  --- NOTES ---
+    N| Ellipse results: ① Chroma increases linearly with lightness. ② Hue constant at ~50°. ③ After normalization, chroma matches PMCC — confirming relative coordinates are appropriate.
+    N| Trend fitting shows preference centers are redder than original skin; at high lightness, chroma deviates from linearity — separate modeling needed.
+============================================================
+SLIDE 8  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Exp.2: Multi—Factor Skin Color Preference — Design
+  [shape type=PICTURE (13) name='图片 13']
+  [shape type=PICTURE (13) name='图片 29']
+  [shape type=TEXT_BOX (17) name='文本框 6']
+    Fig.1 Indoor original images
+  [shape type=TEXT_BOX (17) name='文本框 7']
+    Fig.2 Real-scene original images
+  [shape type=PICTURE (13) name='图片 43']
+  [shape type=TEXT_BOX (17) name='文本框 36']
+    Fig.5 Mean MCDM per scene in Exp.2
+  [shape type=PICTURE (13) name='图片 41']
+  [shape type=PICTURE (13) name='图片 55']
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Fig.3 Experiment setup
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    Fig.4 Experiment Interface
+  [shape type=TABLE (19) name='表格 8']
+    [TABLE 4x7]
+      | Mean | Max | Min | Mean | Max | Min
+      | Forward |  |  | Reverse |  | 
+    No.1 | 0.65 | 1.4 | 0.14 | 0.42 | 1.1 | 0.08
+    No.2 | 0.62 | 1.22 | 0.1 | 0.41 | 0.94 | 0.1
+  [shape type=TEXT_BOX (17) name='文本框 9']
+    Table 1: 3D—LUT ΔE on 2 phones (24 patches)
+  [shape type=TEXT_BOX (17) name='文本框 11']
+    Note: CIEDE2000=1 = JND; CIEDE2000=2 = acceptable. Intra—STRESS < 20% indicates good repeatability.
+    
+  [shape type=TABLE (19) name='表格 10']
+    [TABLE 3x4]
+    STRESS (%) | Mean | Max | Min
+    Intra | 19  | 27  | 12 
+    Inter | 37  | 46  | 29 
+  [shape type=TEXT_BOX (17) name='文本框 14']
+    Table 2: Intra— & Inter—observer STRESS
+  --- NOTES ---
+    N| 为了探究各因素对肤色喜好的影响，为后续广泛开展的肤色印象实验筛选变量，实验二选用了9名肤色个体差异较大的亚洲男女作为模特，拍摄了室内、室外原始图像。图1为9位模特照片 图2为4类场景下的实景图形实例 图3为实验设置 图4为实验界面
+    N| 表1为显示器特征化结果 图5和表2为观察者重复性分析结果
+============================================================
+SLIDE 9  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Exp.2: Multi—Factor Skin Color Preference — Significance Analysis
+    
+  [shape type=TABLE (19) name='表格 5']
+    [TABLE 16x6]
+    Statistic | Gender | Scene | Makeup | Self/Other | Model Variation
+    Normality P min | 0.01  | 0.04  | 0.09  | 0.03  |  
+    Normality P max | 0.50  | 0.50  | 0.50  | 0.50  |  
+    Normality P mean | 0.21  | 0.36  | 0.36  | 0.20  |  
+    Normality | Partially normal | Partially normal | Normal | Partially normal |  
+    Homogeneity P min | 0.06  | 0.01  | 0.70  | 0.22  |  
+    Homogeneity P max | 0.99  | 0.40  | 0.97  | 0.93  |  
+    Homogeneity P mean | 0.47  | 0.12  | 0.83  | 0.50  |  
+    Homogeneity | Homogeneous | Homogeneous | Homogeneous | Homogeneous |  
+    Test | Independent t—test | Kruskal—Wallis (multi—group) | Kruskal—Wallis | Kruskal—Wallis (two—group) | CIEDE2000 ΔE
+    P min | 0.40  | 0.00  | 0.25  | 0.05  |  
+    P max | 0.95  | 0.01  | 0.92  | 0.86  |  
+    P mean | 0.64  | 0.00  | 0.58  | 0.54  |  
+    P median | 0.63  | 0.00  | 0.46  | 0.53  |  
+    Sig. dims | 0/5 | 5/5 | 0/5 | 0/5 |  
+    Conclusion | n.s. | All sig. | n.s. | n.s. | Intra—group > Inter—group
+  [shape type=TEXT_BOX (17) name='文本框 6']
+    Table 1: Significance test results
+  --- NOTES ---
+    N| 表格是对各因素对肤色喜好的影响的显著性检验结果，在验证正态性和方差齐性之后，使用对应的检验方法进行检验。
+    N| 结果显示，上述变量中 只有场景 对肤色喜好存在显著影响。观察者身份虽然此处没有证明其有显著影响，但因为其广受专业摄影师关注 所以后续实验仍然会纳入研究范围。
+    N| 
+    N| 
+    N| 
+============================================================
+SLIDE 10  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Exp.2: Multi—Factor Skin Color Preference — Univariate Analysis
+  [shape type=PICTURE (13) name='图片 24']
+  [shape type=TABLE (19) name='表格 4']
+    [TABLE 2x2]
+    Model | Stranger observers
+    9.14 | 13.63
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    Table 1: Mean ΔE (CIEDE2000): preference center vs. original skin
+  [shape type=PICTURE (13) name='图片 6']
+  [shape type=TEXT_BOX (17) name='文本框 7']
+    Fig.1 50% acceptability ellipses by scene
+  [shape type=TEXT_BOX (17) name='文本框 8']
+    Fig.2 50% ellipses: self vs. other evaluation
+    
+  [shape type=TEXT_BOX (17) name='文本框 9']
+    Fig.3 95% perceptual ellipses by gender
+    
+  [shape type=PICTURE (13) name='图片 10']
+  [shape type=TEXT_BOX (17) name='文本框 11']
+    Fig.4 95% perceptual ellipses by makeup
+    
+  [shape type=TEXT_BOX (17) name='文本框 17']
+    Note: L* = lightness; a* = red—green; b* = yellow—blue.
+  [shape type=PICTURE (13) name='图片 2']
+  --- NOTES ---
+    N| Indoor scenes: higher chroma and hue angle than outdoor. Night: larger hue angle. Dusk: lower chroma (likely due to backlighting).
+    N| Self/other: strangers concentrated; model self-ratings more dispersed and closer to original skin.
+    N| Female models prefer higher saturation and larger hue angle with wider acceptance range.
+    N| Makeup: slight hue angle reduction but no significant difference.
+    N| 
+============================================================
+SLIDE 11  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Exp.3: Multi-Ethnic, Multi-Factor Skin Color Impression — Design
+  [shape type=TABLE (19) name='表格 2']
+    [TABLE 15x4]
+    No. | Scene | CCT (K) | Display Peak (cd/m²)
+    1 | Underground Mall | 2816 | 339 
+    2 | Underground Shop | 5335 | 350 
+    3 | Sunken Plaza | 5850 | 350 
+    4 | School Cafeteria | 5131 | 69 
+    5 | Convenience Store | 4539 | 152 
+    6 | Campus Starbucks | 3583 | 33 
+    7 | Front—lit Grassland | 4705 | 350 
+    8 | Side—lit Grassland | 5897 | 350 
+    9 | Back—lit Grassland | 5629 | 350 
+    10 | Overcast Scene | 8982 | 350 
+    11 | Dusk Back—lit | 6092 | 350 
+    12 | Dusk Side—lit | 6471 | 350 
+    13 | Night Scene | 5545 | 350 
+    14 | Extremely Dark Night | 5325 | 26 
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    Table 1: Scene names and parameters
+  [shape type=AUTO_SHAPE (1) name='矩形 6']
+    35 images per model:
+    Lab: 21 images — 7 CCTs (3000–8000K), 3 illuminances (1000/500/100 lx → 200/100/10 cd/m²)
+    Real scene: 14 — indoor (1,2,4,5,6), outdoor (3,7,8,9,10,11,12), night (13,14)
+  [shape type=PICTURE (13) name='图片 3']
+  [shape type=TEXT_BOX (17) name='文本框 36']
+    Fig.1 Example model images (6500K, 1000 lx)
+  [shape type=TEXT_BOX (17) name='文本框 7']
+    10 attributes: Preference, Attractiveness, Feminine, Cooperative, Youthful, Healthy, Fidelitous (familiar only), Harmonious, Fair, Ruddy.
+    Camera characterization ΔE: mean 2.9; Display characterization ΔE: mean 0.69
+    Total: 3,470,600 valid judgments (~2,892 hours at 3s/judgment)
+  --- NOTES ---
+    N| 为了广泛探究各因素对肤色印象的影响，实验三采用来自4个人种的男女各10名模特（见图1），每一个模特在35种拍摄条件下拍摄35张图像用于渲染。
+    N| 其中实验室图像21张，包括7种色温、3种照度（对应3种屏幕亮度）；实景包括14个场景，见表1。被试在10个印象属性下评判。
+    N| 实验共计获得3,470,600（347万）次有效评判数据，以3s一次判断估计，耗费2892个实验时。
+============================================================
+SLIDE 12  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Effects of Lightness, Attribute, and Ethnicity on Skin Impression
+  [shape type=PICTURE (13) name='图片 6']
+  [shape type=TEXT_BOX (17) name='文本框 12']
+    Fig.2 Preference centers at different lightness. (a) Relative, lab; (b) Relative, scene; (c) Absolute, lab; (d) Absolute, scene
+  [shape type=TEXT_BOX (17) name='文本框 14']
+    Fig.1 (a) After & (b) before CAT — Asian preference centers across CCTs
+  [shape type=PICTURE (13) name='图片 16']
+  [shape type=TEXT_BOX (17) name='文本框 11']
+    Scene Nos.: 1—Underground Mall, 2—Underground Shop, 3—Sunken Plaza, 4—School Cafeteria, 5—Convenience Store, 6—Campus Starbucks, 7—Front—lit Grassland, 8—Side—lit Grassland, 9—Back—lit Grassland, 10—Overcast, 11—Dusk Back—lit, 12—Dusk Side—lit, 13—Night Scene, 14—Extremely Dark Night.
+  [shape type=TEXT_BOX (17) name='文本框 13']
+    Note: L* = lightness; a* = red—green; b* = yellow—blue.
+  --- NOTES ---
+    N| CAT was applied before ellipse fitting. Fig.1 shows Asian preference centers before/after CAT.
+    N| Normalization removes illuminance-induced differences (a vs. c), but lighting direction differences remain (b vs. d).
+============================================================
+SLIDE 13  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Effects of Lightness, Attribute, and Ethnicity on Skin Impression
+  [shape type=PICTURE (13) name='图片 5']
+  [shape type=PICTURE (13) name='图片 9']
+  [shape type=PICTURE (13) name='图片 1']
+  [shape type=PICTURE (13) name='图片 2']
+  [shape type=TEXT_BOX (17) name='文本框 7']
+    Fig.1 Asian impression centers across attributes
+  [shape type=TEXT_BOX (17) name='文本框 8']
+    Fig.2 Preference centers at different illuminance levels (6500K lab)
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Fig.3 Asian preference centers across scenes
+  [shape type=TEXT_BOX (17) name='文本框 10']
+    Fig.4 Asian impression centers: familiar vs. unfamiliar observers + original skin color
+  [shape type=TEXT_BOX (17) name='文本框 17']
+    Scene Nos.: 1—Underground Mall, 2—Underground Shop, 3—Sunken Plaza, 4—School Cafeteria, 5—Convenience Store, 6—Campus Starbucks, 7—Front—lit Grassland, 8—Side—lit Grassland, 9—Back—lit Grassland, 10—Overcast, 11—Dusk Back—lit, 12—Dusk Side—lit, 13—Night Scene, 14—Extremely Dark Night.
+  [shape type=TEXT_BOX (17) name='文本框 15']
+    Note: Circle = unfamiliar; filled = familiar; star = original skin.
+  --- NOTES ---
+    N| 图1是亚洲人不同印象属性上肤色印象中心分布。其他人种呈现的分布规律类似，如”有吸引力“与”喜好“相近、”与环境适配“色调角偏大等等。
+    N| Hue angle: Asian > S. Asian ≈ African > Caucasian.
+    N| Indoor: higher chroma & hue than outdoor. Front-lit > side-lit > back-lit.
+    N| Familiar observers: larger hue angles closer to original skin, influenced by model identity.
+============================================================
+SLIDE 14  layout=空白
+============================================================
+  [shape type=PICTURE (13) name='图片 11']
+  [shape type=PICTURE (13) name='图片 12']
+  [shape type=TEXT_BOX (17) name='文本框 2']
+    Table 4.9: Loadings of the first four principal components and proportions of variance explained, by racial group.
+  [shape type=TABLE (19) name='表格 3']
+    [TABLE 17x4]
+    PC1 | PC2 | PC3 | PC4
+    Asian |  |  | 
+    Attractive(34.4%) | Ruddy(66.9%) | Fidelity(82.5%) | Harmony(55.3%)
+    Preferred(34.2%) | Fair(-44.2%) | Feminine(-43.7%) | Feminine(-43.5%)
+    Healthy(33.7%) | Harmony(-31.8%) | Fair(-29.4%) | Ruddy(-34.4%)
+    Caucasian |  |  | 
+    Preferred(37.6%) | Ruddy(71.4%) | Harmony(75.0%) | Fidelity(75.3%)
+    Feminine(37.5%) | Harmony(-50.9%) | Fidelity(-43.7%) | Fair(-48.1%)
+    Healthy(37.2%) | Fair(-28.7%) | Fair(-39.5%) | Young(-41.5%)
+    South Asian |  |  | 
+    Preferred(42.6%) | Fidelity(80.9%) | Harmony(76.8%) | Young(65.9%)
+    Healthy(41.9%) | Feminine(-44.1%) | Feminine(-42.7%) | Healthy(-58.9%)
+    Young(41.4%) | Young(-27.5%) | Fidelity(-41.2%) | Preferred(-38.4%)
+    African |  |  | 
+    Preferred(43.0%) | Fidelity(72.9%) | Harmony(77.9%) | Young(85.6%)
+    Healthy(42.7%) | Feminine(-47.3%) | Fidelity(-51.5%) | Preferred(-38.3%)
+    Young(41.8%) | Harmony(37.6%) | Healthy(-31.9%) | Feminine(-26.6%)
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Only the three largest absolute loadings are shown here.
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    The skin impression color chart. 
+  [shape type=TEXT_BOX (17) name='文本框 6']
+    The coordinates of the patches in CIELAB space.
+============================================================
+SLIDE 15  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Comparison with Exp.1, Exp.2, and Prior Studies
+  [shape type=PICTURE (13) name='图片 14']
+  [shape type=PICTURE (13) name='图片 48']
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Fig.1 Scene category comparison: Exp.2 vs. Exp.3
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    Fig.2 Comparison with prior studies
+  --- NOTES ---
+    N| Preference center patterns across scenes are similar between Exp.2 and Exp.3.
+    N| Prior studies' results all fall within our model's ellipse range.
+    N| 
+============================================================
+SLIDE 16  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    STIM-Statistical (STIM: SKin Tone Impression Model)
+  [shape type=PICTURE (13) name='图片 37']
+  [shape type=TEXT_BOX (17) name='文本框 75']
+    Figure 1 STIM-Statistical flow chart.
+  [shape type=PICTURE (13) name='图片 76']
+  [shape type=PICTURE (13) name='图片 77']
+  [shape type=PICTURE (13) name='图片 78']
+  [shape type=TEXT_BOX (17) name='文本框 79']
+    (4):
+  [shape type=TEXT_BOX (17) name='文本框 80']
+    (6):
+  [shape type=TEXT_BOX (17) name='文本框 81']
+    (7):
+  --- NOTES ---
+    N| To address the lack of perception-based metrics, a skin impression prediction model was built. Pipeline: Stage 1 → chromatic coordinates, Stage 2 → scene-adaptive ellipse parameters, Stage 3 → analytic parameters and impression index.
+============================================================
+SLIDE 17  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Model Performance
+  [shape type=TEXT_BOX (17) name='文本框 39']
+    Table 1: Model performance evaluation
+  [shape type=TEXT_BOX (17) name='文本框 7']
+    Table 3: Pearson r by scene after adaptation (Asian)
+  [shape type=TABLE (19) name='表格 16']
+    [TABLE 2x6]
+    Tian et al. | Peng et al. | Cao et al. | Exp.2 | This Study | Mean
+    2.13  | 2.78  | 2.50  | 3.51  | 2.04  | 2.59 
+  [shape type=TEXT_BOX (17) name='文本框 17']
+    Table 2: Cross—study CIEDE2000 ΔE matrix
+  [shape type=TABLE (19) name='表格 18']
+    [TABLE 7x7]
+    Model | r | RMSE | ΔE | r | RMSE | ΔE
+      | Lab |  |  | Real Scene |  | 
+    Scene adaptation (main) | 0.80 | 0.14 | 1.08 | 0.78 | 0.16 | 1.61
+    Remove scene adaptation | 0.80 | 0.14 | 1.08 | 0.72 | 0.18 | 2.56
+    Default CAT16 adaptation | 0.79 | 0.14 | 1.08 | 0.73 | 0.18 | 2.56
+    Remove ethnicity classification | 0.76 | 0.15 | 1.62 | 0.73 | 0.17 | 2.86
+    Remove lightness adaptation | 0.64 | 0.16 | 3.64 | 0.61 | 0.19 | 3.97
+  [shape type=TEXT_BOX (17) name='文本框 19']
+    Table 4: Contribution of each modeling decision
+  [shape type=TABLE (19) name='表格 4']
+    [TABLE 7x4]
+    Ethnicity | Mean | Ethnicity | Mean
+    Lab |  |  | 
+    Asian | 0.83 | S. Asian | 0.79
+    Caucasian | 0.86 | African | 0.77
+    Real Scene |  |  | 
+    Asian | 0.78 | S. Asian | 0.82
+    Caucasian | 0.80 | African | 0.72
+  [shape type=TABLE (19) name='表格 5']
+    [TABLE 9x12]
+    Scene | Pref. | Mean | Scene | Pref. | Mean | Scene | Pref. | Mean | Scene | Pref. | Mean
+    before |  |  |  |  |  | after |  |  |  |  | 
+    1 | 0.72  | 0.67  | 8 | 0.87  | 0.84  | 1 | 0.67  | 0.66  | 8 | 0.87  | 0.85 
+    2 | 0.66  | 0.65  | 9 | 0.56  | 0.54  | 2 | 0.82  | 0.80  | 9 | 0.83  | 0.79 
+    3 | 0.89  | 0.86  | 10 | 0.85  | 0.80  | 3 | 0.87  | 0.84  | 10 | 0.84  | 0.79 
+    4 | 0.76  | 0.74  | 11 | 0.62  | 0.62  | 4 | 0.86  | 0.84  | 11 | 0.81  | 0.79 
+    5 | 0.83  | 0.80  | 12 | 0.85  | 0.84  | 5 | 0.86  | 0.81  | 12 | 0.87  | 0.85 
+    6 | 0.77  | 0.74  | 13 | 0.68  | 0.65  | 6 | 0.69  | 0.68  | 13 | 0.80  | 0.76 
+    7 | 0.81  | 0.80  | 14 | 0.67  | 0.61  | 7 | 0.81  | 0.79  | 14 | 0.77  | 0.73 
+  [shape type=TEXT_BOX (17) name='文本框 15']
+    Note: Rows = prediction method; Columns = test data.
+  --- NOTES ---
+    N| Pearson r > 0.7 for all ethnicities.
+    N| Cross-validation ΔE ≈ 2.59 — acceptable given ΔE=2 is a common threshold. Lower than or comparable to prior methods.
+    N| Scene adaptation significantly improves backlit scenes (9, 4, 11).
+    N| Lightness adaptation provides the largest improvement among all modeling decisions.
+============================================================
+SLIDE 18  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    Model Performance
+  [shape type=PICTURE (13) name='图片 23']
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    Fig.1 Rendering comparison: our model vs. prior studies for Asian preference
+  [shape type=TABLE (19) name='表格 7']
+    [TABLE 23x5]
+     | Asian | Caucasian | S. Asian | African
+    High 3000K | 0.68  | 0.80  | 0.87  | 0.69 
+    High 4000K | 0.85  | 0.92  | 0.91  | 0.80 
+    High 5000K | 0.84  | 0.91  | 0.93  | 0.84 
+    High 6000K | 0.88  | 0.92  | 0.93  | 0.82 
+    High 6500K | 0.85  | 0.93  | 0.92  | 0.81 
+    High 7000K | 0.88  | 0.92  | 0.91  | 0.84 
+    High 8000K | 0.86  | 0.93  | 0.92  | 0.84 
+    Mid 3000K | 0.78  | 0.82  | 0.85  | 0.52 
+    Mid 4000K | 0.85  | 0.87  | 0.83  | 0.71 
+    Mid 5000K | 0.87  | 0.92  | 0.91  | 0.82 
+    Mid 6000K | 0.87  | 0.92  | 0.90  | 0.81 
+    Mid 6500K | 0.88  | 0.93  | 0.92  | 0.83 
+    Mid 7000K | 0.88  | 0.93  | 0.92  | 0.85 
+    Mid 8000K | 0.90  | 0.93  | 0.94  | 0.86 
+    Low 3000K | 0.62  | 0.71  | 0.35  | ——
+    Low 4000K | 0.85  | 0.87  | 0.66  | 0.30 
+    Low 5000K | 0.89  | 0.91  | 0.69  | ——
+    Low 6000K | 0.91  | 0.93  | 0.72  | ——
+    Low 6500K | 0.88  | 0.91  | 0.88  | 0.58 
+    Low 7000K | 0.89  | 0.92  | 0.81  | 0.74 
+    Low 8000K | 0.89  | 0.91  | 0.92  | ——
+    Mean | 0.85  | 0.90  | 0.84  | 0.76 
+  [shape type=TEXT_BOX (17) name='文本框 1']
+    Table 1: Pearson r between predicted and actual values under different illumination
+  [shape type=AUTO_SHAPE (1) name='矩形 2']
+    
+  --- NOTES ---
+    N| 
+============================================================
+SLIDE 19  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    STIM-CNN
+  [shape type=TEXT_BOX (17) name='文本框 11']
+    Figure 1 Deepskin Model Architecture
+  [shape type=PICTURE (13) name='图片 30']
+  --- NOTES ---
+    N| To address the lack of perception-based metrics, a skin impression prediction model was built. Pipeline: Stage 1 → chromatic coordinates, Stage 2 → scene-adaptive ellipse parameters, Stage 3 → analytic parameters and impression index.
+============================================================
+SLIDE 20  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    STIM-CNN
+    
+  [shape type=TEXT_BOX (17) name='文本框 2']
+    Table 1 Ablation Study Results
+  [shape type=TABLE (19) name='表格 5']
+    [TABLE 6x14]
+    Ethnicity | STIM-Statistics | STIM-CNN (Full) | MSCMAN Loss | Single Head | MobileNetV3 | ResNet50 | ViT-B/16 | Cross-Attn | SE-Gated | +UV | Face-only | +Stats | Upper Bound
+    Asian | 0.73 | 0.87 | 0.89  | 0.86  | 0.84  | 0.85  | 0.72  | 0.88  | 0.88  | 0.89  | 0.90  | 0.88  | 0.91
+    Caucasian | 0.79 | 0.89 | 0.83  | 0.85  | 0.87  | 0.88  | 0.66  | 0.88  | 0.86  | 0.77  | 0.76  | 0.81  | 0.94
+    S. Asian | 0.77 | 0.92 | 0.89  | 0.90  | 0.89  | 0.91  | 0.49  | 0.76  | 0.77  | 0.84  | 0.92  | 0.79  | 0.95
+    African | 0.68 | 0.83 | 0.75  | 0.80  | 0.72  | 0.77  | 0.59  | 0.80  | 0.81  | 0.80  | 0.83  | 0.81  | 0.88
+    Mean | 0.74 | 0.88 | 0.84  | 0.85  | 0.83  | 0.85  | 0.62  | 0.83  | 0.83  | 0.82  | 0.85  | 0.82  | 0.92
+  [shape type=TEXT_BOX (17) name='文本框 8']
+    Ablation dimensions: Loss (MSCMAN Loss) → Backbone (MobileNetV3 / ResNet50 / ViT-B/16) → Fusion (Cross-Attn / SE-Gated) → Input (+UV / Face-only / +Stats)
+    
+    Backbone variants replace face + global branches simultaneously; ViT-B/16 frozen (86M×2), only fusion & heads trained (~0.9M).
+    
+    Upper Bound: per-ethnicity best scene-conditioned r.
+  --- NOTES ---
+    N| To address the lack of perception-based metrics, a skin impression prediction model was built. Pipeline: Stage 1 → chromatic coordinates, Stage 2 → scene-adaptive ellipse parameters, Stage 3 → analytic parameters and impression index.
+============================================================
+SLIDE 21  layout=空白
+============================================================
+  [shape type=TEXT_BOX (17) name='标题 1']
+    STIM-CNN
+    
+  [shape type=TEXT_BOX (17) name='文本框 6']
+    Table 1 STIM-Conventional, STIM-CNN vs. Other Algorithms: Performance Comparison
+  [shape type=TABLE (19) name='表格 7']
+    [TABLE 6x8]
+    Ethnicity | STIM-Conventional | STIM-CNN | MANIQA | NIMA | TOPIQ_NR_Face | TReS | Upper Bound
+    Asian | 0.73 | 0.87 | 0.82  | 0.89  | 0.81  | 0.72  | 0.91
+    Caucasian | 0.79 | 0.89 | 0.82  | 0.90  | 0.80  | 0.79  | 0.94
+    S. Asian | 0.77 | 0.92 | 0.75  | 0.91  | 0.75  | 0.74  | 0.95
+    African | 0.68 | 0.83 | 0.66  | 0.76  | 0.72  | 0.64  | 0.88
+    Mean | 0.74 | 0.88 | 0.76  | 0.86  | 0.77  | 0.72  | 0.92
+  [shape type=TEXT_BOX (17) name='文本框 1']
+    Baseline selection: General aesthetics (NIMA) → General quality with attention (MANIQA) / ranking (TReS) → Face-specific quality (TOPIQ-NR-Face)
+    
+    Upper Bound: per-ethnicity best scene-conditioned r.
+    
+    All general IQA baselines collapse on African subset: MANIQA 0.66, TReS 0.64 .
+    
+  --- NOTES ---
+    N| To address the lack of perception-based metrics, a skin impression prediction model was built. Pipeline: Stage 1 → chromatic coordinates, Stage 2 → scene-adaptive ellipse parameters, Stage 3 → analytic parameters and impression index.
+============================================================
+SLIDE 22  layout=仅标题
+============================================================
+  [shape type=TEXT_BOX (17) name='文本框 1']
+    Researching Experience II
+    LiDAR based optical parameter retrieval
+  --- NOTES ---
+    N| 
+  [layout-shape '标题 1'] 单击此处编辑母版标题样式
+============================================================
+SLIDE 23  layout=仅标题
+============================================================
+  [shape type=TEXT_BOX (17) name='文本框 18']
+    Optical Characteristics Retrieval Based on ICESat-2 Satellite
+  [shape type=LINE (9) name='直接连接符 19']
+  [shape type=PICTURE (13) name='图片 51']
+  --- NOTES ---
+    N| 
+  [layout-shape '标题 1'] 单击此处编辑母版标题样式
+============================================================
+SLIDE 24  layout=仅标题
+============================================================
+  [shape type=PICTURE (13) name='图片 22']
+  [shape type=PICTURE (13) name='图片 11']
+  [shape type=AUTO_SHAPE (1) name='矩形 25']
+    
+  [shape type=TEXT_BOX (17) name='文本框 18']
+    Optical Characteristics Retrieval Based on ICESat-2 Satellite
+  [shape type=LINE (9) name='直接连接符 19']
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 -2147482620']
+  [shape type=TEXT_BOX (17) name='文本框 34']
+    Water depth refraction correction：
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 -2147482619']
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 -2147482618']
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 -2147482617']
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 -2147482616']
+  [shape type=TEXT_BOX (17) name='文本框 40']
+    Where
+  [shape type=AUTO_SHAPE (1) name='矩形 23']
+    
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 -2147482624']
+  [shape type=TEXT_BOX (17) name='文本框 33']
+    Deconvolution:
+  [shape type=TEXT_BOX (17) name='文本框 4']
+    Task of retrieval: from Echo Signal S(z) obtain Diffuse Attenuation Coefficient Kd, Particulate Backscattering Coefficient bbp
+    Core equation:
+    
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 1']
+  [shape type=EMBEDDED_OLE_OBJECT (7) name='对象 7']
+  [shape type=TEXT_BOX (17) name='文本框 28']
+    Source of Rp:
+    1) MODIS: covering the whole world, but only the surface layer
+    2) BGC-Argo site: full depth, sparse point
+    Multi-source acquisition of Rp: MODIS surface Rp→BGC-Argo calibration → horizontal interpolation to target position → vertical migration to target depth.
+    Thus enbale the acquisition 3D section data.
+  --- NOTES ---
+    N| 
+  [layout-shape '标题 1'] 单击此处编辑母版标题样式
+============================================================
+SLIDE 25  layout=仅标题
+============================================================
+  [shape type=TEXT_BOX (17) name='文本框 1']
+    Intern on Image Restoration
+  --- NOTES ---
+    N| 
+  [layout-shape '标题 1'] 单击此处编辑母版标题样式
+============================================================
+SLIDE 26  layout=仅标题
+============================================================
+  [shape type=TEXT_BOX (17) name='文本框 8']
+    GT
+  [shape type=TEXT_BOX (17) name='文本框 9']
+    input
+  [shape type=TEXT_BOX (17) name='文本框 10']
+    official pt
+  [shape type=TEXT_BOX (17) name='文本框 11']
+    output
+  [shape type=PICTURE (13) name='图片 5']
+  [shape type=PICTURE (13) name='图片 6']
+  [shape type=PICTURE (13) name='图片 7']
+  [shape type=PICTURE (13) name='图片 13']
+  [shape type=TEXT_BOX (17) name='文本框 12']
+    dehaze
+  [shape type=TEXT_BOX (17) name='文本框 20']
+    official pt
+  [shape type=TEXT_BOX (17) name='文本框 21']
+    output
+  [shape type=TEXT_BOX (17) name='文本框 22']
+    GT
+  [shape type=TEXT_BOX (17) name='文本框 23']
+    input
+  [shape type=PICTURE (13) name='图片 2']
+  [shape type=PICTURE (13) name='图片 3']
+  [shape type=PICTURE (13) name='图片 4']
+  [shape type=PICTURE (13) name='图片 14']
+  [shape type=TEXT_BOX (17) name='文本框 15']
+    denoise
+  [shape type=PICTURE (13) name='图片 16']
+  [shape type=PICTURE (13) name='图片 17']
+  [shape type=PICTURE (13) name='图片 18']
+  [shape type=PICTURE (13) name='图片 19']
+  [shape type=TEXT_BOX (17) name='文本框 24']
+    official pt
+  [shape type=TEXT_BOX (17) name='文本框 25']
+    output
+  [shape type=TEXT_BOX (17) name='文本框 26']
+    GT
+  [shape type=TEXT_BOX (17) name='文本框 27']
+    input
+  [shape type=TEXT_BOX (17) name='文本框 28']
+    GT
+  [shape type=TEXT_BOX (17) name='文本框 29']
+    input
+  [shape type=TEXT_BOX (17) name='文本框 30']
+    official pt
+  [shape type=TEXT_BOX (17) name='文本框 31']
+    output
+  [shape type=TEXT_BOX (17) name='文本框 32']
+    low-light
+  [shape type=PICTURE (13) name='图片 33']
+  [shape type=PICTURE (13) name='图片 34']
+  [shape type=PICTURE (13) name='图片 35']
+  [shape type=PICTURE (13) name='图片 36']
+  [shape type=TEXT_BOX (17) name='文本框 1']
+    derain
+  [shape type=TEXT_BOX (17) name='文本框 37']
+     1-month research internship on unified image restoration (super-resolution/denoise/deblurring/deraining/dehazing/desnowing)
+    
+  [shape type=TEXT_BOX (17) name='文本框 40']
+    Baseline reproduce on unified image restoration
+  [layout-shape '标题 1'] 单击此处编辑母版标题样式
+============================================================
+SLIDE 27  layout=仅标题
+============================================================
+  [shape type=TEXT_BOX (17) name='文本框 40']
+    Method comprehension
+  [shape type=PICTURE (13) name='图片 2']
+  [shape type=PICTURE (13) name='图片 4']
+  [shape type=TEXT_BOX (17) name='文本框 7']
+    OPIR
+  [shape type=TEXT_BOX (17) name='文本框 5']
+    DFPIR
+  [layout-shape '标题 1'] 单击此处编辑母版标题样式

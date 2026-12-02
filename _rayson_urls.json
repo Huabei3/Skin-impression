@@ -1,0 +1,147 @@
+{
+ "A01": {
+  "doi": null
+ },
+ "A02": {
+  "doi": "10.52202/085713-3595"
+ },
+ "A03": {
+  "url": "https://arxiv.org/pdf/2308.03059",
+  "src": "arXiv:2308.03059 sim=1.00"
+ },
+ "A04": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2023/papers/Ke_Neural_Preset_for_Color_Style_Transfer_CVPR_2023_paper.pdf",
+  "src": "CVF"
+ },
+ "A05": {
+  "url": "https://openaccess.thecvf.com/content/ICCV2023/papers/Xu_Learning_Image_Harmonization_in_the_Linear_Color_Space_ICCV_2023_paper.pdf",
+  "src": "CVF"
+ },
+ "A06": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2024/papers/Li_Color_Shift_Estimation-and-Correction_for_Image_Enhancement_CVPR_2024_paper.pdf",
+  "src": "CVF"
+ },
+ "A07": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2025/papers/Liang_VODiff_Controlling_Object_Visibility_Order_in_Text-to-Image_Generation_CVPR_2025_paper.pdf",
+  "src": "CVF"
+ },
+ "A08": {
+  "url": "https://arxiv.org/pdf/2402.10855",
+  "src": "arXiv:2402.10855 sim=1.00"
+ },
+ "A09": {
+  "url": "https://arxiv.org/pdf/2508.08754",
+  "src": "arXiv:2508.08754 sim=1.00"
+ },
+ "A10": {
+  "url": "https://arxiv.org/pdf/2509.02000",
+  "src": "arXiv:2509.02000 sim=1.00"
+ },
+ "A11": {
+  "url": "https://openaccess.thecvf.com/content/ICCV2023/papers/Zhang_Adding_Conditional_Control_to_Text-to-Image_Diffusion_Models_ICCV_2023_paper.pdf",
+  "src": "CVF"
+ },
+ "A12": {
+  "url": "https://arxiv.org/pdf/2111.05826",
+  "src": "arXiv:2111.05826 sim=1.00"
+ },
+ "A13": {
+  "url": "https://openaccess.thecvf.com/content/ICCV2023/papers/Kang_DDColor_Towards_Photo-Realistic_Image_Colorization_via_Dual_Decoders_ICCV_2023_paper.pdf",
+  "src": "CVF"
+ },
+ "A14": {
+  "url": "https://arxiv.org/pdf/2403.04279",
+  "src": "arXiv:2403.04279 sim=1.00"
+ },
+ "A15": {
+  "url": "https://arxiv.org/pdf/2302.08453",
+  "src": "arXiv:2302.08453 sim=1.00"
+ },
+ "B01": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2025/papers/Dang_Personalized_Preference_Fine-tuning_of_Diffusion_Models_CVPR_2025_paper.pdf",
+  "src": "CVF"
+ },
+ "B02": {
+  "doi": null
+ },
+ "B03": {
+  "url": "https://arxiv.org/pdf/2304.05977",
+  "src": "arXiv:2304.05977 sim=1.00"
+ },
+ "B04": {
+  "url": "https://arxiv.org/pdf/2305.01569",
+  "src": "arXiv:2305.01569 sim=1.00"
+ },
+ "B05": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2024/papers/Wallace_Diffusion_Model_Alignment_Using_Direct_Preference_Optimization_CVPR_2024_paper.pdf",
+  "src": "CVF"
+ },
+ "B06": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2022/papers/Yang_Personalized_Image_Aesthetics_Assessment_With_Rich_Attributes_CVPR_2022_paper.pdf",
+  "src": "CVF"
+ },
+ "B07": {
+  "url": "https://arxiv.org/pdf/2305.09073",
+  "src": "arXiv:2305.09073 sim=1.00"
+ },
+ "B08": {
+  "url": "https://arxiv.org/pdf/2403.14264",
+  "src": "arXiv:2403.14264 sim=1.00"
+ },
+ "B09": {
+  "url": "https://arxiv.org/pdf/2306.09341",
+  "src": "arXiv:2306.09341 sim=1.00"
+ },
+ "B10": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2023/papers/Brooks_InstructPix2Pix_Learning_To_Follow_Image_Editing_Instructions_CVPR_2023_paper.pdf",
+  "src": "CVF"
+ },
+ "B11": {
+  "url": "https://arxiv.org/pdf/2208.01626",
+  "src": "arXiv:2208.01626 sim=1.00"
+ },
+ "B12": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2023/papers/Mokady_NULL-Text_Inversion_for_Editing_Real_Images_Using_Guided_Diffusion_Models_CVPR_2023_paper.pdf",
+  "src": "CVF"
+ },
+ "C01": {
+  "url": "https://arxiv.org/pdf/2411.06757",
+  "src": "arXiv:2411.06757 sim=1.00"
+ },
+ "C02": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2024/papers/Liu_Diff-Plugin_Revitalizing_Details_for_Diffusion-based_Low-level_Tasks_CVPR_2024_paper.pdf",
+  "src": "CVF"
+ },
+ "C03": {
+  "doi": null
+ },
+ "C04": {
+  "url": "https://arxiv.org/pdf/2506.16262",
+  "src": "arXiv:2506.16262 sim=1.00"
+ },
+ "C05": {
+  "url": "https://arxiv.org/pdf/2403.15704",
+  "src": "arXiv:2403.15704 sim=1.00"
+ },
+ "C06": {
+  "url": "https://arxiv.org/pdf/2407.08447",
+  "src": "arXiv:2407.08447 sim=1.00"
+ },
+ "C07": {
+  "url": "https://arxiv.org/pdf/2401.03257",
+  "src": "arXiv:2401.03257 sim=1.00"
+ },
+ "C08": {
+  "url": "https://arxiv.org/pdf/2606.15924",
+  "src": "arXiv:2606.15924 sim=1.00"
+ },
+ "C09": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2025/papers/Wang_MAGE__Single_Image_to_Material-Aware_3D_via_the_Multi-View_CVPR_2025_paper.pdf",
+  "src": "CVF"
+ },
+ "C10": {
+  "url": "http://infoscience.epfl.ch/record/304799",
+  "src": "Unpaywall:10.1111/cgf.14887",
+  "alt": []
+ }
+}

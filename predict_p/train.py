@@ -123,15 +123,28 @@ def main() -> None:
     parser.add_argument("--model-variant", choices=["v1", "v2", "v3"], default=None, help="Select model variant")
     parser.add_argument(
         "--rgb-backbone",
-        choices=["simple_cnn", "resnet50", "efficientnet_b0"],
+        choices=["simple_cnn", "resnet50", "efficientnet_b0",
+                 "mobilenet_v3_small", "mobilenet_v3_large",
+                 "vit_b_16", "swin_t", "clip_vit_b32"],
         default=None,
-        help="Face RGB backbone",
+        help="Face RGB backbone. simple_cnn=lightweight(no pretrain), "
+             "resnet50/efficientnet_b0=torchvision(pretrained), "
+             "mobilenet_v3_small/large=torchvision(pretrained), "
+             "vit_b_16/swin_t=timm(frozen by default), "
+             "clip_vit_b32=open_clip(frozen by default)",
     )
     parser.add_argument(
         "--global-backbone",
         choices=["simple_cnn", "resnet50", "mobilenet_v3_small", "mobilenet_v3_large", "efficientnet_b0"],
         default=None,
         help="Global image backbone",
+    )
+    parser.add_argument(
+        "--freeze-backbone",
+        action="store_true",
+        default=False,
+        help="Freeze face RGB backbone (only train head + fusion + global). "
+             "Recommended for ViT/CLIP backbones.",
     )
     parser.add_argument(
         "--no-pretrained",
@@ -225,9 +238,36 @@ def main() -> None:
     parser.add_argument(
         "--ablation-fusion-type",
         type=str,
-        choices=["gated", "concat"],
+        choices=["gated", "concat", "se_gated", "cross_attn"],
         default=None,
-        help="Ablation-2: Fusion type. 'gated' (default) or 'concat' (simple concat + MLP).",
+        help="Ablation-2: Fusion type. 'gated' (default), 'concat' (simple concat+MLP), "
+             "'se_gated' (SE recalibration + gated), 'cross_attn' (bidirectional cross-attention).",
+    )
+    parser.add_argument(
+        "--ablation-stat-stream",
+        action="store_true",
+        default=False,
+        help="Ablation-5 (Statistical Stream): Enable scene/portrait metadata stream. "
+             "Extracts scene type, CCT, illuminance, ethnicity, gender from original_name "
+             "and fuses with visual features before prediction head. "
+             "Default: disabled (matches STIM-CNN baseline).",
+    )
+    parser.add_argument(
+        "--ablation-lab-center",
+        action="store_true",
+        default=False,
+        help="A9: Add Lab color center regression heads (3-dim L*a*b* per attribute). "
+             "GT loaded from toMax_gt_{attr}.xlsx L*/a*/b* columns. "
+             "Values (50,0,0) treated as NaN via loss_mask.",
+    )
+    parser.add_argument(
+        "--ablation-loss-type",
+        type=str,
+        choices=["mse", "bce_smooth_l1"],
+        default=None,
+        help="A10: Loss function type. "
+             "'mse' = MSE + Pearson (default, STIM-CNN baseline). "
+             "'bce_smooth_l1' = BCE+SmoothL1 + L1(center) + Pearson (MS-CMAN style).",
     )
     # Ablation-3: 直接用 --rgb-backbone resnet50 --global-backbone resnet50，无需额外参数
     # ===================================
@@ -237,6 +277,14 @@ def main() -> None:
         default=None,
         help="Experiment sub-directory name under OUTPUT_ROOT. "
              "E.g., 'multi_head' -> checkpoints saved to OUTPUT_ROOT/multi_head/predict_p_SA/checkpoints/",
+    )
+    parser.add_argument(
+        "--model-backbone",
+        type=str,
+        choices=["", "sit"],
+        default=None,
+        help="Model backbone type. '' = original dual-stream (default). "
+             "'sit' = Scale-Interaction Transformer (CNN+Multi-Scale+Transformer hybrid).",
     )
     parser.add_argument(
         "--multi-head",
@@ -292,6 +340,18 @@ def main() -> None:
         config["MODEL"]["global_stream"]["backbone"] = args.global_backbone
         if args.global_backbone == "simple_cnn":
             config["MODEL"]["global_stream"]["pretrained"] = False
+    # Phase 0: freeze_backbone 逻辑 —— 通过 --freeze-backbone 参数控制
+    # 默认: ViT/Swin/CLIP 自动 freeze; simple_cnn/MobileNet/resnet 不 freeze
+    # --freeze-backbone 显式指定时，对所有 backbone 生效
+    if bool(args.freeze_backbone):
+        config["MODEL"]["face_stream"]["freeze_backbone"] = True
+    else:
+        # 自动检测: ViT/Swin/CLIP 默认冻结
+        _fn_backbone = str(config["MODEL"]["face_stream"].get("rgb_backbone", ""))
+        if _fn_backbone in ("vit_b_16", "swin_t", "clip_vit_b32"):
+            config["MODEL"]["face_stream"]["freeze_backbone"] = True
+        else:
+            config["MODEL"]["face_stream"]["freeze_backbone"] = False
     if bool(args.no_pretrained):
         config["MODEL"]["face_stream"]["rgb_pretrained"] = False
         config["MODEL"]["global_stream"]["pretrained"] = False
@@ -303,6 +363,16 @@ def main() -> None:
         config["ABLATION_FACE_ONLY"] = True
     if args.ablation_fusion_type is not None:
         config["ABLATION_FUSION_TYPE"] = str(args.ablation_fusion_type)
+    if bool(args.ablation_stat_stream):
+        config["ABLATION_STAT_STREAM"] = True
+    if bool(args.ablation_lab_center):
+        config["ABLATION_LAB_CENTER"] = True
+    if args.ablation_loss_type is not None:
+        config["ABLATION_LOSS_TYPE"] = str(args.ablation_loss_type)
+    # A10: bce_smooth_l1 mode → Pearson λ=0.7 (MS-CMAN alignment)
+    if str(config.get("ABLATION_LOSS_TYPE", "")) == "bce_smooth_l1":
+        config.setdefault("LOSS", {})
+        config["LOSS"]["pearson_weight"] = 0.7  # MS-CMAN λ₃=0.7
     # Ablation-3: --rgb-backbone resnet50 + --global-backbone resnet50 自动启用 pretrained
     if args.rgb_backbone == "resnet50" or args.global_backbone == "resnet50":
         # resnet50 默认用 pretrained=True（除非显式指定 --no-pretrained）
@@ -320,6 +390,11 @@ def main() -> None:
     if bool(args.persistent_workers):
         config["DATALOADER"]["persistent_workers"] = True
     _apply_model_variant_overrides(config)
+
+    # ========== SIT 模型选择 ==========
+    if args.model_backbone is not None:
+        config["MODEL_BACKBONE"] = str(args.model_backbone)
+    # =================================
 
     # ========== 实验子目录 ==========
     # 如果指定了 --exp-name，将 OUTPUT_ROOT 改为 OUTPUT_ROOT/<exp_name>

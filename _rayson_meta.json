@@ -1,0 +1,1036 @@
+{
+ "A01": {
+  "title": "Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis",
+  "cr": [
+   {
+    "doi": "10.52202/079017-0224",
+    "title": "Adapting Diffusion Models for Improved Prompt Compliance and Controllable Image Synthesis",
+    "sim": 0.593,
+    "year": 2024,
+    "venue": "Advances in Neural Information Processing Systems 37",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1117/1.jei.33.4.043003",
+    "title": "Real-world image denoising via efficient diffusion model with controllable noise generation",
+    "sim": 0.446,
+    "year": 2024,
+    "venue": "Journal of Electronic Imaging",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.3397/in_2024_3071",
+    "title": "Assessing the behavior of highly damped multilayered structures with controllable patches using condensation models",
+    "sim": 0.423,
+    "year": 2024,
+    "venue": "INTER-NOISE and NOISE-CON Congress and Conference Proceedings",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1016/j.media.2026.104191",
+    "title": "Controllable synthesis of dermoscopic images using diffusion models for enhanced computer aided diagnosis and detection",
+    "sim": 0.358,
+    "year": 2026,
+    "venue": "Medical Image Analysis",
+    "type": "journal-article"
+   }
+  ],
+  "done": true
+ },
+ "A02": {
+  "title": "GenColor: Generative and Expressive Color Enhancement with Pixel-Perfect Texture Preservation",
+  "cr": [
+   {
+    "doi": "10.52202/085713-3595",
+    "title": "GenColor: Generative and Expressive Color Enhancement with Pixel-Perfect Texture Preservation",
+    "sim": 1.0,
+    "year": 2025,
+    "venue": "Advances in Neural Information Processing Systems 38",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1145/3706598.3713418",
+    "title": "GenColor: Generative Color-Concept Association in Visual Design",
+    "sim": 0.481,
+    "year": 2025,
+    "venue": "Proceedings of the 2025 CHI Conference on Human Factors in Computing Systems",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1016/j.eswa.2026.133740",
+    "title": "An unsupervised generative adversarial network for fundus image super-resolution via edge preservation and texture enhancement",
+    "sim": 0.422,
+    "year": 2027,
+    "venue": "Expert Systems with Applications",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1038/s41598-024-63259-6",
+    "title": "Remote sensing image dehazing using generative adversarial network with texture and color space enhancement",
+    "sim": 0.362,
+    "year": 2024,
+    "venue": "Scientific Reports",
+    "type": "journal-article"
+   }
+  ],
+  "best_doi": "10.52202/085713-3595",
+  "best_sim": 1.0,
+  "best_title": "GenColor: Generative and Expressive Color Enhancement with Pixel-Perfect Texture Preservation",
+  "venue": "Advances in Neural Information Processing Systems 38",
+  "year": 2025,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A03": {
+  "title": "Language-based Photo Color Adjustment for Graphic Designs",
+  "cr": [
+   {
+    "doi": "10.1145/3592111",
+    "title": "Language-based Photo Color Adjustment for Graphic Designs",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "ACM Transactions on Graphics",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1145/3447647",
+    "title": "Selective Region-based Photo Color Adjustment for Graphic Designs",
+    "sim": 0.82,
+    "year": 2021,
+    "venue": "ACM Transactions on Graphics",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1007/978-1-4842-4974-1_5",
+    "title": "Colorize Photo with Adobe Color Themes and Adjustment Layers",
+    "sim": 0.496,
+    "year": 2019,
+    "venue": "Introduction to Color Theory with Adobe Photoshop and Illustrator",
+    "type": "book-chapter"
+   },
+   {
+    "doi": "10.47939/es.v3i1.007",
+    "title": "Research on the Application of Color Language in Computer Graphic Design",
+    "sim": 0.465,
+    "year": 2022,
+    "venue": "Foreign Language Science and Technology Journal Database Educational Science",
+    "type": "journal-article"
+   }
+  ],
+  "best_doi": "10.1145/3592111",
+  "best_sim": 1.0,
+  "best_title": "Language-based Photo Color Adjustment for Graphic Designs",
+  "venue": "ACM Transactions on Graphics",
+  "year": 2023,
+  "pdfs": [
+   "https://arxiv.org/pdf/2308.03059"
+  ],
+  "is_oa": true,
+  "done": true
+ },
+ "A04": {
+  "title": "Neural Preset for Color Style Transfer",
+  "cr": [
+   {
+    "doi": "10.1109/cvpr52729.2023.01362",
+    "title": "Neural Preset for Color Style Transfer",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/wacv48630.2021.00216",
+    "title": "Deep Preset: Blending and Retouching Photos with Color Style Transfer",
+    "sim": 0.585,
+    "year": 2021,
+    "venue": "2021 IEEE Winter Conference on Applications of Computer Vision (WACV)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1145/3395260.3395286",
+    "title": "A Scale-adaptive Color Preservation Neural Style Transfer Method",
+    "sim": 0.49,
+    "year": 2020,
+    "venue": "Proceedings of the 2020 5th International Conference on Mathematics and Artificial Intelligence",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/i-span.2018.00039",
+    "title": "Two-Stage Color ink Painting Style Transfer via Convolution Neural Network",
+    "sim": 0.411,
+    "year": 2018,
+    "venue": "2018 15th International Symposium on Pervasive Systems, Algorithms and Networks (I-SPAN)",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/cvpr52729.2023.01362",
+  "best_sim": 1.0,
+  "best_title": "Neural Preset for Color Style Transfer",
+  "venue": "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A05": {
+  "title": "Learning Image Harmonization in the Linear Color Space",
+  "cr": [
+   {
+    "doi": "10.1109/iccv51070.2023.01155",
+    "title": "Learning Image Harmonization in the Linear Color Space",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "2023 IEEE/CVF International Conference on Computer Vision (ICCV)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/cw.2013.57",
+    "title": "Visualization and Color Harmonization Using Coloroid Color Space",
+    "sim": 0.576,
+    "year": 2013,
+    "venue": "2013 International Conference on Cyberworlds",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1016/j.engappai.2025.110277",
+    "title": "Learning multi-color curve for image harmonization",
+    "sim": 0.538,
+    "year": 2025,
+    "venue": "Engineering Applications of Artificial Intelligence",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1109/ccdc.2014.6852956",
+    "title": "Image fusion based on constant parameters color transfer in linear color space",
+    "sim": 0.5,
+    "year": 2014,
+    "venue": "The 26th Chinese Control and Decision Conference (2014 CCDC)",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/iccv51070.2023.01155",
+  "best_sim": 1.0,
+  "best_title": "Learning Image Harmonization in the Linear Color Space",
+  "venue": "2023 IEEE/CVF International Conference on Computer Vision (ICCV)",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A06": {
+  "title": "Color Shift Estimation-and-Correction for Image Enhancement",
+  "cr": [
+   {
+    "doi": "10.1109/cvpr52733.2024.02399",
+    "title": "Color Shift Estimation-and-Correction for Image Enhancement",
+    "sim": 1.0,
+    "year": 2024,
+    "venue": "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/cisp-bmei51763.2020.9263505",
+    "title": "Simple Estimation of Red Channel’s Transmittance and Balanced Color Correction for Underwater Image Enhancement",
+    "sim": 0.588,
+    "year": 2020,
+    "venue": "2020 13th International Congress on Image and Signal Processing, BioMedical Engineering and Informatics (CISP-BMEI)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1088/2631-8695/ae5ebf",
+    "title": "A unified framework for underwater image enhancement via color shift estimation and correction",
+    "sim": 0.484,
+    "year": 2026,
+    "venue": "Engineering Research Express",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1109/tci.2025.3564112/mm1",
+    "title": "Adaptive Luminance Enhancement and High-Fidelity Color Correction for Low-Light Image Enhancement_supp1-3564112.pdf",
+    "sim": 0.437,
+    "year": null,
+    "venue": "",
+    "type": "component"
+   }
+  ],
+  "best_doi": "10.1109/cvpr52733.2024.02399",
+  "best_sim": 1.0,
+  "best_title": "Color Shift Estimation-and-Correction for Image Enhancement",
+  "venue": "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+  "year": 2024,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A07": {
+  "title": "VODiff: Controlling Object Visibility Order in Text-to-Image Generation",
+  "cr": [
+   {
+    "doi": "10.1109/cvpr52734.2025.01713",
+    "title": "VODiff: Controlling Object Visibility Order in Text-to-Image Generation",
+    "sim": 1.0,
+    "year": 2025,
+    "venue": "2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1002/9781119414124.ch6",
+    "title": "Controlling Object Visibility and Appearance",
+    "sim": 0.632,
+    "year": 2017,
+    "venue": "AutoCAD® and AutoCAD LT® Essentials",
+    "type": "other"
+   },
+   {
+    "doi": "10.1002/9781119415558.ch6",
+    "title": "Controlling Object Visibility and Appearance",
+    "sim": 0.632,
+    "year": 2016,
+    "venue": "AutoCAD® 2017 and AutoCAD LT® 2017",
+    "type": "other"
+   },
+   {
+    "doi": "10.5220/0014456400004084",
+    "title": "Early-Retry Regeneration Framework for Improving Object-Sufficiency in Text-to-Image Generation",
+    "sim": 0.57,
+    "year": 2026,
+    "venue": "Proceedings of the 21st International Conference on Computer Vision Theory and Applications",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/cvpr52734.2025.01713",
+  "best_sim": 1.0,
+  "best_title": "VODiff: Controlling Object Visibility Order in Text-to-Image Generation",
+  "venue": "2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+  "year": 2025,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A08": {
+  "title": "Control Color: Multimodal Diffusion-based Interactive Image Colorization",
+  "cr": [
+   {
+    "doi": "10.1007/s11263-025-02549-6",
+    "title": "Control Color: Multimodal Diffusion-Based Interactive Image Colorization",
+    "sim": 1.0,
+    "year": 2025,
+    "venue": "International Journal of Computer Vision",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1109/icip61757.2026.11630500",
+    "title": "M-Color: Mllm-Guided Diffusion Models for Image Colorization",
+    "sim": 0.662,
+    "year": 2026,
+    "venue": "2026 IEEE International Conference on Image Processing (ICIP)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.31142/ijtsrd18184",
+    "title": "Turning Diffusion Based Image Colorization Into Efficient Color Compression",
+    "sim": 0.521,
+    "year": 2018,
+    "venue": "International Journal of Trend in Scientific Research and Development",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1109/tip.2016.2627800",
+    "title": "Turning Diffusion-Based Image Colorization Into Efficient Color Compression",
+    "sim": 0.521,
+    "year": 2017,
+    "venue": "IEEE Transactions on Image Processing",
+    "type": "journal-article"
+   }
+  ],
+  "best_doi": "10.1007/s11263-025-02549-6",
+  "best_sim": 1.0,
+  "best_title": "Control Color: Multimodal Diffusion-Based Interactive Image Colorization",
+  "venue": "International Journal of Computer Vision",
+  "year": 2025,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A09": {
+  "title": "Exploring Palette based Color Guidance in Diffusion Models",
+  "cr": [
+   {
+    "doi": "10.1145/3746027.3755527",
+    "title": "Exploring Palette based Color Guidance in Diffusion Models",
+    "sim": 1.0,
+    "year": 2025,
+    "venue": "Proceedings of the 33rd ACM International Conference on Multimedia",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/tvcg.2025.3546210/mm1",
+    "title": "Palette-based color harmonization_supp1-3546210.pdf",
+    "sim": 0.514,
+    "year": null,
+    "venue": "",
+    "type": "component"
+   },
+   {
+    "doi": "10.1021/acs.jcim.5c01166.s001",
+    "title": "General Binding Affinity Guidance for Diffusion Models in Structure-Based Drug Design",
+    "sim": 0.49,
+    "year": null,
+    "venue": "",
+    "type": "component"
+   },
+   {
+    "doi": "10.1021/acs.jcim.5c01166.s002",
+    "title": "General Binding Affinity Guidance for Diffusion Models in Structure-Based Drug Design",
+    "sim": 0.49,
+    "year": null,
+    "venue": "",
+    "type": "component"
+   }
+  ],
+  "best_doi": "10.1145/3746027.3755527",
+  "best_sim": 1.0,
+  "best_title": "Exploring Palette based Color Guidance in Diffusion Models",
+  "venue": "Proceedings of the 33rd ACM International Conference on Multimedia",
+  "year": 2025,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A10": {
+  "title": "Palette Aligned Image Diffusion",
+  "cr": [
+   {
+    "doi": "10.1111/cgf.70384",
+    "title": "Palette Aligned Image Diffusion",
+    "sim": 1.0,
+    "year": 2026,
+    "venue": "Computer Graphics Forum",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1145/3528233.3530757",
+    "title": "Palette: Image-to-Image Diffusion Models",
+    "sim": 0.771,
+    "year": 2022,
+    "venue": "Special Interest Group on Computer Graphics and Interactive Techniques Conference Proceedings",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.2139/ssrn.5518984",
+    "title": "PoseFA: Pose-Aligned Diffusion for Realistic Human Image Generation",
+    "sim": 0.433,
+    "year": 2025,
+    "venue": "",
+    "type": "posted-content"
+   },
+   {
+    "doi": "10.1016/j.dsp.2026.106030",
+    "title": "PoseFA: Pose-aligned diffusion for realistic human image generation",
+    "sim": 0.433,
+    "year": 2026,
+    "venue": "Digital Signal Processing",
+    "type": "journal-article"
+   }
+  ],
+  "best_doi": "10.1111/cgf.70384",
+  "best_sim": 1.0,
+  "best_title": "Palette Aligned Image Diffusion",
+  "venue": "Computer Graphics Forum",
+  "year": 2026,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A11": {
+  "title": "Adding Conditional Control to Text-to-Image Diffusion Models",
+  "cr": [
+   {
+    "doi": "10.1109/iccv51070.2023.00355",
+    "title": "Adding Conditional Control to Text-to-Image Diffusion Models",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "2023 IEEE/CVF International Conference on Computer Vision (ICCV)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.52202/085713-5149",
+    "title": "DISCO: DISCrete nOise for Conditional Control in Text-to-Image Diffusion Models",
+    "sim": 0.797,
+    "year": 2025,
+    "venue": "Advances in Neural Information Processing Systems 38",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1609/aaai.v39i7.32828",
+    "title": "EMControl: Adding Conditional Control to Text-to-Image Diffusion Models via Expectation-Maximization",
+    "sim": 0.755,
+    "year": 2025,
+    "venue": "Proceedings of the AAAI Conference on Artificial Intelligence",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1109/cvpr52729.2023.01368",
+    "title": "Conditional Text Image Generation with Diffusion Models",
+    "sim": 0.678,
+    "year": 2023,
+    "venue": "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/iccv51070.2023.00355",
+  "best_sim": 1.0,
+  "best_title": "Adding Conditional Control to Text-to-Image Diffusion Models",
+  "venue": "2023 IEEE/CVF International Conference on Computer Vision (ICCV)",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A12": {
+  "title": "Palette: Image-to-Image Diffusion Models",
+  "cr": [
+   {
+    "doi": "10.1145/3528233.3530757",
+    "title": "Palette: Image-to-Image Diffusion Models",
+    "sim": 1.0,
+    "year": 2022,
+    "venue": "Special Interest Group on Computer Graphics and Interactive Techniques Conference Proceedings",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1111/cgf.70384",
+    "title": "Palette Aligned Image Diffusion",
+    "sim": 0.771,
+    "year": 2026,
+    "venue": "Computer Graphics Forum",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1006/gmip.1995.1035",
+    "title": "Color Palette Restoration",
+    "sim": 0.469,
+    "year": 1995,
+    "venue": "Graphical Models and Image Processing",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1007/978-3-319-93006-0_3",
+    "title": "Nonlinear Diffusion-Based Image Restoration Models",
+    "sim": 0.449,
+    "year": 2018,
+    "venue": "Signals and Communication Technology",
+    "type": "book-chapter"
+   }
+  ],
+  "best_doi": "10.1145/3528233.3530757",
+  "best_sim": 1.0,
+  "best_title": "Palette: Image-to-Image Diffusion Models",
+  "venue": "Special Interest Group on Computer Graphics and Interactive Techniques Conference Proceedings",
+  "year": 2022,
+  "pdfs": [
+   "https://dl.acm.org/doi/pdf/10.1145/3528233.3530757"
+  ],
+  "is_oa": true,
+  "done": true
+ },
+ "A13": {
+  "title": "DDColor: Towards Photo-Realistic Image Colorization via Dual Decoders",
+  "cr": [
+   {
+    "doi": "10.1109/iccv51070.2023.00037",
+    "title": "DDColor: Towards Photo-Realistic Image Colorization via Dual Decoders",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "2023 IEEE/CVF International Conference on Computer Vision (ICCV)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1145/3707292.3707375",
+    "title": "STC-Colornet: Fully Automatic Video Colorization via Dual Decoders",
+    "sim": 0.692,
+    "year": 2024,
+    "venue": "Proceedings of the 2024 3rd International Conference on Artificial Intelligence and Intelligent Information Processing",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.5220/0006570002700278",
+    "title": "Towards Image Colorization with Random Forests",
+    "sim": 0.544,
+    "year": 2018,
+    "venue": "Proceedings of the 13th International Joint Conference on Computer Vision, Imaging and Computer Graphics Theory and Applications",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/icip.2008.4711790",
+    "title": "Realistic colorization via the structure tensor",
+    "sim": 0.504,
+    "year": 2008,
+    "venue": "2008 15th IEEE International Conference on Image Processing",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/iccv51070.2023.00037",
+  "best_sim": 1.0,
+  "best_title": "DDColor: Towards Photo-Realistic Image Colorization via Dual Decoders",
+  "venue": "2023 IEEE/CVF International Conference on Computer Vision (ICCV)",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A14": {
+  "title": "Controllable Generation with Text-to-Image Diffusion Models: A Survey",
+  "cr": [
+   {
+    "doi": "10.1109/tpami.2025.3646548",
+    "title": "Controllable Generation With Text-to-Image Diffusion Models: A Survey",
+    "sim": 1.0,
+    "year": 2026,
+    "venue": "IEEE Transactions on Pattern Analysis and Machine Intelligence",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.31881/tlr.2026.3849",
+    "title": "Controllable Generation of Embroidery Images Method Based on Diffusion Models",
+    "sim": 0.662,
+    "year": 2026,
+    "venue": "Textile &amp; Leather Review",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.5220/0014635000004084",
+    "title": "Synthetic Aerial Image Generation with Controllable Diffusion Models for Pinus Segmentation under Data Scarcity",
+    "sim": 0.536,
+    "year": 2026,
+    "venue": "Proceedings of the 21st International Conference on Computer Vision Theory and Applications",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.14711/thesis-991013340348103412",
+    "title": "Towards trustworthy visual generative models : reliable and controllable generation of diffusion models",
+    "sim": 0.497,
+    "year": null,
+    "venue": "",
+    "type": "dissertation"
+   }
+  ],
+  "best_doi": "10.1109/tpami.2025.3646548",
+  "best_sim": 1.0,
+  "best_title": "Controllable Generation With Text-to-Image Diffusion Models: A Survey",
+  "venue": "IEEE Transactions on Pattern Analysis and Machine Intelligence",
+  "year": 2026,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "A15": {
+  "title": "T2I-Adapter: Learning Adapters to Dig out More Controllable Ability for Text-to-Image Diffusion Models",
+  "cr": [
+   {
+    "doi": "10.1609/aaai.v38i5.28226",
+    "title": "T2I-Adapter: Learning Adapters to Dig Out More Controllable Ability for Text-to-Image Diffusion Models",
+    "sim": 1.0,
+    "year": 2024,
+    "venue": "Proceedings of the AAAI Conference on Artificial Intelligence",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.20944/preprints202408.1035.v1",
+    "title": "Exploring Controllable Ability through Text-to-Image Diffusion Model for Painting-Style Design",
+    "sim": 0.615,
+    "year": 2024,
+    "venue": "",
+    "type": "posted-content"
+   },
+   {
+    "doi": "10.1109/tmm.2026.3717482",
+    "title": "AI-T2I: Aggregating-and-Isolating Cross-Attention to Diffusion Models for Text-to-Image Synthesis",
+    "sim": 0.518,
+    "year": 2026,
+    "venue": "IEEE Transactions on Multimedia",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.1109/iscait69154.2026.11477450",
+    "title": "T2I-DiT: An Efficient and Controllable Transformer Diffusion Model for Text-to-Image Generation",
+    "sim": 0.472,
+    "year": 2026,
+    "venue": "2026 5th International Symposium on Computer Applications and Information Technology (ISCAIT)",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1609/aaai.v38i5.28226",
+  "best_sim": 1.0,
+  "best_title": "T2I-Adapter: Learning Adapters to Dig Out More Controllable Ability for Text-to-Image Diffusion Models",
+  "venue": "Proceedings of the AAAI Conference on Artificial Intelligence",
+  "year": 2024,
+  "pdfs": [
+   "https://ojs.aaai.org/index.php/AAAI/article/download/28226/28447"
+  ],
+  "is_oa": true,
+  "done": true
+ },
+ "B01": {
+  "title": "Personalized Preference Fine-tuning of Diffusion Models",
+  "cr": [
+   {
+    "doi": "10.1109/cvpr52734.2025.00751",
+    "title": "Personalized Preference Fine-tuning of Diffusion Models",
+    "sim": 1.0,
+    "year": 2025,
+    "venue": "2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/wacv61041.2025.00356",
+    "title": "DreamBlend: Advancing Personalized Fine-Tuning of Text-to-Image Diffusion Models",
+    "sim": 0.657,
+    "year": 2025,
+    "venue": "2025 IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.20944/preprints202506.1778.v1",
+    "title": "Theoretical Limits of Feedback Alignment in Preference-based Fine-tuning of AI Models",
+    "sim": 0.586,
+    "year": 2025,
+    "venue": "",
+    "type": "posted-content"
+   },
+   {
+    "doi": "10.1109/raiie70320.2026.11566962",
+    "title": "ZAb-LoRA: Adaptive Low-Rank Fine-Tuning for Personalized Generation with Diffusion Models",
+    "sim": 0.517,
+    "year": 2026,
+    "venue": "2026 5th International Symposium on Robotics, Artificial Intelligence and Information Engineering (RAIIE)",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/cvpr52734.2025.00751",
+  "best_sim": 1.0,
+  "best_title": "Personalized Preference Fine-tuning of Diffusion Models",
+  "venue": "2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+  "year": 2025,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "B02": {
+  "title": "Personalized Image Editing in Text-to-Image Diffusion Models",
+  "cr": [
+   {
+    "doi": "10.1109/cvpr52729.2023.00584",
+    "title": "SINE: SINgle Image Editing with Text-to-Image Diffusion Models",
+    "sim": 0.826,
+    "year": 2023,
+    "venue": "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1609/aaai.v39i4.32424",
+    "title": "Energy-Guided Optimization for Personalized Image Editing with Pretrained Text-to-Image Diffusion Models",
+    "sim": 0.732,
+    "year": 2025,
+    "venue": "Proceedings of the AAAI Conference on Artificial Intelligence",
+    "type": "journal-article"
+   },
+   {
+    "doi": "10.52202/085713-5592",
+    "title": "Personalized Image Editing in Text-to-Image Diffusion Models via Collaborative Direct Preference Optimization",
+    "sim": 0.71,
+    "year": 2025,
+    "venue": "Advances in Neural Information Processing Systems 38",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/ijcnn60899.2024.10649901",
+    "title": "CDM: Text-Driven Image Editing with Composable Diffusion Models",
+    "sim": 0.656,
+    "year": 2024,
+    "venue": "2024 International Joint Conference on Neural Networks (IJCNN)",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/cvpr52729.2023.00584",
+  "best_sim": 0.826,
+  "best_title": "SINE: SINgle Image Editing with Text-to-Image Diffusion Models",
+  "venue": "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "B03": {
+  "title": "ImageReward: Learning and Evaluating Human Preferences for Text-to-Image Generation",
+  "cr": [
+   {
+    "doi": "10.52202/075280-0700",
+    "title": "ImageReward: Learning and Evaluating Human Preferences for Text-to-Image Generation",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "Advances in Neural Information Processing Systems 36",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1145/3581783.3612831",
+    "title": "Learning and Evaluating Human Preferences for Conversational Head Generation",
+    "sim": 0.747,
+    "year": 2023,
+    "venue": "Proceedings of the 31st ACM International Conference on Multimedia",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/iccv51701.2025.02129",
+    "title": "Cycle Consistency as Reward: Learning Image-Text Alignment Without Human Preferences",
+    "sim": 0.497,
+    "year": 2025,
+    "venue": "2025 IEEE/CVF International Conference on Computer Vision (ICCV)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.5220/0013510500004619",
+    "title": "Research on Text-to-Image Generation Method Based on GAN",
+    "sim": 0.478,
+    "year": 2024,
+    "venue": "Proceedings of the 2nd International Conference on Data Analysis and Machine Learning",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.52202/075280-0700",
+  "best_sim": 1.0,
+  "best_title": "ImageReward: Learning and Evaluating Human Preferences for Text-to-Image Generation",
+  "venue": "Advances in Neural Information Processing Systems 36",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "B04": {
+  "title": "Pick-a-Pic: An Open Dataset of User Preferences for Text-to-Image Generation",
+  "cr": [
+   {
+    "doi": "10.52202/075280-1594",
+    "title": "Pick-a-Pic: An Open Dataset of User Preferences for Text-to-Image Generation",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "Advances in Neural Information Processing Systems 36",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/fg61629.2025.11099285",
+    "title": "FERGI: Automatic Scoring of User Preferences for Text-to-Image Generation from Spontaneous Facial Expression Reaction",
+    "sim": 0.586,
+    "year": 2025,
+    "venue": "2025 IEEE 19th International Conference on Automatic Face and Gesture Recognition (FG)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/iccv51701.2025.01879",
+    "title": "ROVI: A VLM-LLM Re-Captioned Dataset for Open-Vocabulary Instance-Grounded Text-to-Image Generation",
+    "sim": 0.52,
+    "year": 2025,
+    "venue": "2025 IEEE/CVF International Conference on Computer Vision (ICCV)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.54941/ahfe1004269",
+    "title": "Exploring Anime Character Image Generation Based on User Preferences",
+    "sim": 0.392,
+    "year": 2023,
+    "venue": "AHFE International",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.52202/075280-1594",
+  "best_sim": 1.0,
+  "best_title": "Pick-a-Pic: An Open Dataset of User Preferences for Text-to-Image Generation",
+  "venue": "Advances in Neural Information Processing Systems 36",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "B05": {
+  "title": "Diffusion Model Alignment Using Direct Preference Optimization",
+  "cr": [
+   {
+    "doi": "10.1109/cvpr52733.2024.00786",
+    "title": "Diffusion Model Alignment Using Direct Preference Optimization",
+    "sim": 1.0,
+    "year": 2024,
+    "venue": "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.2139/ssrn.7149198",
+    "title": "GIT-DPO: Gradient-Informed Token-Weighted Direct Preference Optimization for LLM Alignment",
+    "sim": 0.53,
+    "year": 2026,
+    "venue": "",
+    "type": "posted-content"
+   },
+   {
+    "doi": "10.52202/079017-3630",
+    "title": "Cal-DPO: Calibrated Direct Preference Optimization for Language Model Alignment",
+    "sim": 0.529,
+    "year": 2024,
+    "venue": "Advances in Neural Information Processing Systems 37",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.36227/techrxiv.175427207.75884899/v1",
+    "title": "Maximizing Scalable AI: Efficient Language Model Adaptation Using Fine-Tuning, Direct Preference Optimization, and Online Reinforcement",
+    "sim": 0.526,
+    "year": 2025,
+    "venue": "",
+    "type": "posted-content"
+   }
+  ],
+  "best_doi": "10.1109/cvpr52733.2024.00786",
+  "best_sim": 1.0,
+  "best_title": "Diffusion Model Alignment Using Direct Preference Optimization",
+  "venue": "2024 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+  "year": 2024,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "B06": {
+  "title": "Personalized Image Aesthetics Assessment with Rich Attributes",
+  "cr": [
+   {
+    "doi": "10.1109/cvpr52688.2022.01924",
+    "title": "Personalized Image Aesthetics Assessment with Rich Attributes",
+    "sim": 1.0,
+    "year": 2022,
+    "venue": "2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.32657/10356/202338",
+    "title": "Personalized and collaborative image aesthetics assessment",
+    "sim": 0.672,
+    "year": null,
+    "venue": "",
+    "type": "dissertation"
+   },
+   {
+    "doi": "10.1109/icip61757.2026.11630354",
+    "title": "Enhancing Zero-Shot Personalized Image Aesthetics Assessment With Profile-Aware Multimodal LLM",
+    "sim": 0.671,
+    "year": 2026,
+    "venue": "2026 IEEE International Conference on Image Processing (ICIP)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/icme55011.2023.00065",
+    "title": "Federated Learning for Personalized Image Aesthetics Assessment",
+    "sim": 0.645,
+    "year": 2023,
+    "venue": "2023 IEEE International Conference on Multimedia and Expo (ICME)",
+    "type": "proceedings-article"
+   }
+  ],
+  "best_doi": "10.1109/cvpr52688.2022.01924",
+  "best_sim": 1.0,
+  "best_title": "Personalized Image Aesthetics Assessment with Rich Attributes",
+  "venue": "2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)",
+  "year": 2022,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "B07": {
+  "title": "Consensus and Subjectivity of Skin Tone Annotation for ML Fairness",
+  "cr": [
+   {
+    "doi": "10.52202/075280-1320",
+    "title": "Consensus and Subjectivity of Skin Tone Annotation for ML Fairness",
+    "sim": 1.0,
+    "year": 2023,
+    "venue": "Advances in Neural Information Processing Systems 36",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1145/3593013.3594114",
+    "title": "Skin Deep: Investigating Subjectivity in Skin Tone Annotations for Computer Vision Benchmark Datasets",
+    "sim": 0.578,
+    "year": 2023,
+    "venue": "2023 ACM Conference on Fairness Accountability and Transparency",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1145/3805689.3806510",
+    "title": "The Consensus Trap: Dissecting Subjectivity and the “Ground Truth” Illusion in Data Annotation",
+    "sim": 0.548,
+    "year": 2026,
+    "venue": "Proceedings of the 2026 ACM Conference on Fairness, Accountability, and Transparency",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.2139/ssrn.7197512",
+    "title": "Colorimeter-Supervised Skin Tone Estimation from Dermatoscopic Images for Fairness Auditing",
+    "sim": 0.497,
+    "year": 2026,
+    "venue": "",
+    "type": "posted-content"
+   }
+  ],
+  "best_doi": "10.52202/075280-1320",
+  "best_sim": 1.0,
+  "best_title": "Consensus and Subjectivity of Skin Tone Annotation for ML Fairness",
+  "venue": "Advances in Neural Information Processing Systems 36",
+  "year": 2023,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ },
+ "B08": {
+  "title": "A Framework for Portrait Stylization with Skin-Tone Awareness and Nudity Identification",
+  "cr": [
+   {
+    "doi": "10.1109/icassp48485.2024.10447593",
+    "title": "A Framework for Portrait Stylization with Skin-Tone Awareness and Nudity Identification",
+    "sim": 1.0,
+    "year": 2024,
+    "venue": "ICASSP 2024 - 2024 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)",
+    "type": "proceedings-article"
+   },
+   {
+    "doi": "10.1109/tcsvt.2024.3407135/mm2",
+    "title": "HyperStyle3D: Text-Guided 3D Portrait Stylization via Hypernetworks_supp1-3407135.pdf",
+    "sim": 0.433,
+    "year": null,
+    "venue": "",
+    "type": "component"
+   },
+   {
+    "doi": "10.1109/tcsvt.2024.3407135/mm1",
+    "title": "HyperStyle3D: Text-Guided 3D Portrait Stylization via Hypernetworks_supp2-3407135.mp4",
+    "sim": 0.409,
+    "year": null,
+    "venue": "",
+    "type": "component"
+   },
+   {
+    "doi": "10.1109/tmm.2024.3521829/mm1",
+    "title": "Quality-guided Skin Tone Enhancement for Portrait Photography_supp1-3521829.pdf",
+    "sim": 0.337,
+    "year": null,
+    "venue": "",
+    "type": "component"
+   }
+  ],
+  "best_doi": "10.1109/icassp48485.2024.10447593",
+  "best_sim": 1.0,
+  "best_title": "A Framework for Portrait Stylization with Skin-Tone Awareness and Nudity Identification",
+  "venue": "ICASSP 2024 - 2024 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)",
+  "year": 2024,
+  "pdfs": [],
+  "is_oa": false,
+  "done": true
+ }
+}

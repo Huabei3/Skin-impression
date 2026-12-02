@@ -1,0 +1,150 @@
+{
+ "A01": {
+  "title": "Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis",
+  "cands": []
+ },
+ "A02": {
+  "title": "GenColor: Generative and Expressive Color Enhancement with Pixel-Perfect Texture Preservation",
+  "cands": []
+ },
+ "A03": {
+  "title": "Language-based Photo Color Adjustment for Graphic Designs",
+  "cands": []
+ },
+ "A04": {
+  "title": "Neural Preset for Color Style Transfer",
+  "cands": []
+ },
+ "A05": {
+  "title": "Learning Image Harmonization in the Linear Color Space",
+  "cands": []
+ },
+ "A06": {
+  "title": "Color Shift Estimation-and-Correction for Image Enhancement",
+  "cands": []
+ },
+ "A07": {
+  "title": "VODiff: Controlling Object Visibility Order in Text-to-Image Generation",
+  "cands": []
+ },
+ "A08": {
+  "title": "Control Color: Multimodal Diffusion-based Interactive Image Colorization",
+  "cands": []
+ },
+ "A09": {
+  "title": "Exploring Palette based Color Guidance in Diffusion Models",
+  "cands": []
+ },
+ "A10": {
+  "title": "Palette Aligned Image Diffusion",
+  "cands": []
+ },
+ "A11": {
+  "title": "Adding Conditional Control to Text-to-Image Diffusion Models",
+  "cands": []
+ },
+ "A12": {
+  "title": "Palette: Image-to-Image Diffusion Models",
+  "cands": []
+ },
+ "A13": {
+  "title": "DDColor: Towards Photo-Realistic Image Colorization via Dual Decoders",
+  "cands": []
+ },
+ "A14": {
+  "title": "Controllable Generation with Text-to-Image Diffusion Models: A Survey",
+  "cands": []
+ },
+ "A15": {
+  "title": "T2I-Adapter: Learning Adapters to Dig out More Controllable Ability for Text-to-Image Diffusion Models",
+  "cands": []
+ },
+ "B01": {
+  "title": "Personalized Preference Fine-tuning of Diffusion Models",
+  "cands": []
+ },
+ "B02": {
+  "title": "Personalized Image Editing in Text-to-Image Diffusion Models",
+  "cands": []
+ },
+ "B03": {
+  "title": "ImageReward: Learning and Evaluating Human Preferences for Text-to-Image Generation",
+  "cands": []
+ },
+ "B04": {
+  "title": "Pick-a-Pic: An Open Dataset of User Preferences for Text-to-Image Generation",
+  "cands": []
+ },
+ "B05": {
+  "title": "Diffusion Model Alignment Using Direct Preference Optimization",
+  "cands": []
+ },
+ "B06": {
+  "title": "Personalized Image Aesthetics Assessment with Rich Attributes",
+  "cands": []
+ },
+ "B07": {
+  "title": "Consensus and Subjectivity of Skin Tone Annotation for ML Fairness",
+  "cands": []
+ },
+ "B08": {
+  "title": "A Framework for Portrait Stylization with Skin-Tone Awareness and Nudity Identification",
+  "cands": []
+ },
+ "B09": {
+  "title": "Human Preference Score v2: A Solid Benchmark for Evaluating Human Preferences of Text-to-Image Synthesis",
+  "cands": []
+ },
+ "B10": {
+  "title": "InstructPix2Pix: Learning to Follow Image Editing Instructions",
+  "cands": []
+ },
+ "B11": {
+  "title": "Prompt-to-Prompt Image Editing with Cross-Attention Control",
+  "cands": []
+ },
+ "B12": {
+  "title": "Null-text Inversion for Editing Real Images using Guided Diffusion Models",
+  "cands": []
+ },
+ "C01": {
+  "title": "LuSh-NeRF: Lighting up and Sharpening NeRFs for Low-light Scenes",
+  "cands": []
+ },
+ "C02": {
+  "title": "Diff-Plugin: Revitalizing Details for Diffusion-based Low-level Tasks",
+  "cands": []
+ },
+ "C03": {
+  "title": "SeHDR: Single-Exposure HDR Scene Reconstruction via 3D Gaussian Bracketing",
+  "cands": []
+ },
+ "C04": {
+  "title": "R3eVision: A Survey on Robust Rendering, Restoration, and Enhancement for 3D Low-Level Vision",
+  "cands": []
+ },
+ "C05": {
+  "title": "Gaussian in the Wild: 3D Gaussian Splatting for Unconstrained Image Collections",
+  "cands": []
+ },
+ "C06": {
+  "title": "WildGaussians: 3D Gaussian Splatting in the Wild",
+  "cands": []
+ },
+ "C07": {
+  "title": "RustNeRF: Robust Neural Radiance Field with Low-Quality Images",
+  "cands": []
+ },
+ "C08": {
+  "title": "TurboGS: Accelerating 3D Gaussian Splatting via Error-Guided Sparse Pixel Sampling and Optimization",
+  "cands": []
+ },
+ "C09": {
+  "title": "MAGE: Single Image to Material-Aware 3D via the Multi-View G-Buffer Estimation Model",
+  "cands": []
+ },
+ "C10": {
+  "title": "A Hyperspectral Space of Skin Tones for Inverse Rendering of Biophysical Skin Properties",
+  "cands": []
+ }
+}

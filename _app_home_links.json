@@ -1,0 +1,58 @@
+{
+ "01": [
+  "https://www.cs.cityu.edu.hk/~rynson/projects/saliency/SaliencyDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/aaai24a.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/aaai24a-supp.pdf",
+  "https://www.cs.cityu.edu.hk/~rynson/projects/mirror_glass/MirrorGlassDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/aaai24b.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/aaai24b-supp.pdf",
+  "https://www.cs.cityu.edu.hk/~rynson/projects/mirror_glass/MirrorGlassDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/aaai24c.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/aaai24c-supp.pdf"
+ ],
+ "02": [
+  "http://www.cs.cityu.edu.hk/~rynson/projects/saliency/SaliencyDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/cvpr25c.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/cvpr25c-supp.pdf",
+  "https://www.cs.cityu.edu.hk/~rynson/projects/saliency/SaliencyDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/tip25.pdf",
+  "https://rag-3d.github.io/",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/iclr25.pdf",
+  "https://www.youtube.com/watch?v=MFnHgBWI7Nc",
+  "https://github.com/3DTopia/Phidias-Diffusion"
+ ],
+ "03": [
+  "http://www.cs.cityu.edu.hk/~rynson/projects/saliency/SaliencyDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/ijcv23.pdf",
+  "https://www.cs.cityu.edu.hk/~rynson/projects/saliency/SaliencyDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/aaai24a.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/aaai24a-supp.pdf",
+  "https://www.cs.cityu.edu.hk/~rynson/projects/mirror_glass/MirrorGlassDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/aaai24b.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/aaai24b-supp.pdf"
+ ],
+ "04": [
+  "http://www.cs.cityu.edu.hk/~rynson/papers/icml26b.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/icml26c.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/icml26c-supp.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/cvpr26.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/cvpr26-supp.pdf"
+ ],
+ "05": [
+  "http://www.cs.cityu.edu.hk/~rynson/papers/iclr26.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/tomm26.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/aaai26a.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/aaai26a-supp.pdf"
+ ],
+ "06": [
+  "https://www.cs.cityu.edu.hk/~rynson/projects/saliency/SaliencyDetection.html",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/eccv24.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/eccv24-supp.pdf",
+  "http://www.cs.cityu.edu..hk/~rynson/papers/sigg24.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/sigg24-supp.pdf",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/sigg24.mp4",
+  "https://arxiv.org/pdf/2402.14808",
+  "http://www.cs.cityu.edu.hk/~rynson/papers/demos/acl24-supp.pdf",
+  "https://github.com/rayleizhu/BiFormer"
+ ]
+}

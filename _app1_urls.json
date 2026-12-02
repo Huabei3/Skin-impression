@@ -1,0 +1,34 @@
+{
+ "SeqRank: Sequential Ranking of Salient Objects": {
+  "url": "http://www.cs.cityu.edu.hk/~rynson/papers/aaai24a.pdf",
+  "src": "homepage"
+ },
+ "Language-Guided Salient Object Ranking": {
+  "url": "http://www.cs.cityu.edu.hk/~rynson/papers/cvpr25c.pdf",
+  "src": "homepage"
+ },
+ "Inferring Attention Shifts for Salient Instance Ranking": {
+  "url": "http://www.cs.cityu.edu.hk/~rynson/papers/ijcv23.pdf",
+  "src": "homepage"
+ },
+ "Probabilistic Salient Object Ranking": {
+  "url": "http://www.cs.cityu.edu.hk/~rynson/papers/icml26b.pdf",
+  "src": "homepage"
+ },
+ "Salient Object Ranking via Cyclical Perception-Viewing Interaction Modeling": {
+  "url": "http://www.cs.cityu.edu.hk/~rynson/papers/iclr26.pdf",
+  "src": "homepage"
+ },
+ "PoseSOR: Human Pose Can Guide Our Attention": {
+  "url": "http://www.cs.cityu.edu.hk/~rynson/papers/eccv24.pdf",
+  "src": "homepage"
+ },
+ "Unifying Top-down and Bottom-up Scanpath Prediction Using Transformers": {
+  "url": "https://openaccess.thecvf.com/content/CVPR2024/papers/Yang_Unifying_Top-down_and_Bottom-up_Scanpath_Prediction_Using_Transformers_CVPR_2024_paper.pdf",
+  "src": "CVF"
+ },
+ "Revisiting Salient Object Detection: Simultaneous Detection, Ranking, and Subitizing of Multiple Salient Objects": {
+  "url": "https://arxiv.org/pdf/1803.05082",
+  "src": "arXiv:1803.05082(1.00)"
+ }
+}

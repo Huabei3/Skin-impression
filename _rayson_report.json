@@ -1,0 +1,224 @@
+[
+ [
+  "A01",
+  "Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis",
+  "UNRESOLVED",
+  "A_01_Steering Diffusion Models via Color-Activating Noise Patches for Controllable Image Synthesis.pdf"
+ ],
+ [
+  "A02",
+  "GenColor: Generative and Expressive Color Enhancement with Pixel-Perfect Texture Preservation",
+  "UNRESOLVED",
+  "A_02_GenColor- Generative and Expressive Color Enhancement with Pixel-Perfect Texture Preservation.pdf"
+ ],
+ [
+  "A03",
+  "Language-based Photo Color Adjustment for Graphic Designs",
+  "OK 41355 KB",
+  "A_03_Language-based Photo Color Adjustment for Graphic Designs.pdf"
+ ],
+ [
+  "A04",
+  "Neural Preset for Color Style Transfer",
+  "OK 6417 KB",
+  "A_04_Neural Preset for Color Style Transfer.pdf"
+ ],
+ [
+  "A05",
+  "Learning Image Harmonization in the Linear Color Space",
+  "OK 3286 KB",
+  "A_05_Learning Image Harmonization in the Linear Color Space.pdf"
+ ],
+ [
+  "A06",
+  "Color Shift Estimation-and-Correction for Image Enhancement",
+  "OK 1469 KB",
+  "A_06_Color Shift Estimation-and-Correction for Image Enhancement.pdf"
+ ],
+ [
+  "A07",
+  "VODiff: Controlling Object Visibility Order in Text-to-Image Generation",
+  "OK 6476 KB",
+  "A_07_VODiff- Controlling Object Visibility Order in Text-to-Image Generation.pdf"
+ ],
+ [
+  "A08",
+  "Control Color: Multimodal Diffusion-based Interactive Image Colorization",
+  "OK 32410 KB",
+  "A_08_Control Color- Multimodal Diffusion-based Interactive Image Colorization.pdf"
+ ],
+ [
+  "A09",
+  "Exploring Palette based Color Guidance in Diffusion Models",
+  "OK 20418 KB",
+  "A_09_Exploring Palette based Color Guidance in Diffusion Models.pdf"
+ ],
+ [
+  "A10",
+  "Palette Aligned Image Diffusion",
+  "OK 40719 KB",
+  "A_10_Palette Aligned Image Diffusion.pdf"
+ ],
+ [
+  "A11",
+  "Adding Conditional Control to Text-to-Image Diffusion Models",
+  "OK 5184 KB",
+  "A_11_Adding Conditional Control to Text-to-Image Diffusion Models.pdf"
+ ],
+ [
+  "A12",
+  "Palette: Image-to-Image Diffusion Models",
+  "OK 23109 KB",
+  "A_12_Palette- Image-to-Image Diffusion Models.pdf"
+ ],
+ [
+  "A13",
+  "DDColor: Towards Photo-Realistic Image Colorization via Dual Decoders",
+  "OK 6053 KB",
+  "A_13_DDColor- Towards Photo-Realistic Image Colorization via Dual Decoders.pdf"
+ ],
+ [
+  "A14",
+  "Controllable Generation with Text-to-Image Diffusion Models: A Survey",
+  "OK 99469 KB",
+  "A_14_Controllable Generation with Text-to-Image Diffusion Models- A Survey.pdf"
+ ],
+ [
+  "A15",
+  "T2I-Adapter: Learning Adapters to Dig out More Controllable Ability for Text-to-Image Diffusion Models",
+  "OK 5708 KB",
+  "A_15_T2I-Adapter- Learning Adapters to Dig out More Controllable Ability for Text-to-Image Diffusion Models.pdf"
+ ],
+ [
+  "B01",
+  "Personalized Preference Fine-tuning of Diffusion Models",
+  "OK 2710 KB",
+  "B_01_Personalized Preference Fine-tuning of Diffusion Models.pdf"
+ ],
+ [
+  "B02",
+  "Personalized Image Editing in Text-to-Image Diffusion Models",
+  "UNRESOLVED",
+  "B_02_Personalized Image Editing in Text-to-Image Diffusion Models.pdf"
+ ],
+ [
+  "B03",
+  "ImageReward: Learning and Evaluating Human Preferences for Text-to-Image Generation",
+  "OK 17452 KB",
+  "B_03_ImageReward- Learning and Evaluating Human Preferences for Text-to-Image Generation.pdf"
+ ],
+ [
+  "B04",
+  "Pick-a-Pic: An Open Dataset of User Preferences for Text-to-Image Generation",
+  "OK 6673 KB",
+  "B_04_Pick-a-Pic- An Open Dataset of User Preferences for Text-to-Image Generation.pdf"
+ ],
+ [
+  "B05",
+  "Diffusion Model Alignment Using Direct Preference Optimization",
+  "OK 9212 KB",
+  "B_05_Diffusion Model Alignment Using Direct Preference Optimization.pdf"
+ ],
+ [
+  "B06",
+  "Personalized Image Aesthetics Assessment with Rich Attributes",
+  "OK 2289 KB",
+  "B_06_Personalized Image Aesthetics Assessment with Rich Attributes.pdf"
+ ],
+ [
+  "B07",
+  "Consensus and Subjectivity of Skin Tone Annotation for ML Fairness",
+  "OK 8459 KB",
+  "B_07_Consensus and Subjectivity of Skin Tone Annotation for ML Fairness.pdf"
+ ],
+ [
+  "B08",
+  "A Framework for Portrait Stylization with Skin-Tone Awareness and Nudity Identification",
+  "OK 27709 KB",
+  "B_08_A Framework for Portrait Stylization with Skin-Tone Awareness and Nudity Identification.pdf"
+ ],
+ [
+  "B09",
+  "Human Preference Score v2: A Solid Benchmark for Evaluating Human Preferences of Text-to-Image Synthesis",
+  "OK 4285 KB",
+  "B_09_Human Preference Score v2- A Solid Benchmark for Evaluating Human Preferences of Text-to-Image Synthesis.pdf"
+ ],
+ [
+  "B10",
+  "InstructPix2Pix: Learning to Follow Image Editing Instructions",
+  "OK 7868 KB",
+  "B_10_InstructPix2Pix- Learning to Follow Image Editing Instructions.pdf"
+ ],
+ [
+  "B11",
+  "Prompt-to-Prompt Image Editing with Cross-Attention Control",
+  "OK 29911 KB",
+  "B_11_Prompt-to-Prompt Image Editing with Cross-Attention Control.pdf"
+ ],
+ [
+  "B12",
+  "Null-text Inversion for Editing Real Images using Guided Diffusion Models",
+  "OK 8680 KB",
+  "B_12_Null-text Inversion for Editing Real Images using Guided Diffusion Models.pdf"
+ ],
+ [
+  "C01",
+  "LuSh-NeRF: Lighting up and Sharpening NeRFs for Low-light Scenes",
+  "OK 32313 KB",
+  "C_01_LuSh-NeRF- Lighting up and Sharpening NeRFs for Low-light Scenes.pdf"
+ ],
+ [
+  "C02",
+  "Diff-Plugin: Revitalizing Details for Diffusion-based Low-level Tasks",
+  "OK 9366 KB",
+  "C_02_Diff-Plugin- Revitalizing Details for Diffusion-based Low-level Tasks.pdf"
+ ],
+ [
+  "C03",
+  "SeHDR: Single-Exposure HDR Scene Reconstruction via 3D Gaussian Bracketing",
+  "UNRESOLVED",
+  "C_03_SeHDR- Single-Exposure HDR Scene Reconstruction via 3D Gaussian Bracketing.pdf"
+ ],
+ [
+  "C04",
+  "R3eVision: A Survey on Robust Rendering, Restoration, and Enhancement for 3D Low-Level Vision",
+  "OK 6466 KB",
+  "C_04_R3eVision- A Survey on Robust Rendering, Restoration, and Enhancement for 3D Low-Level Vision.pdf"
+ ],
+ [
+  "C05",
+  "Gaussian in the Wild: 3D Gaussian Splatting for Unconstrained Image Collections",
+  "OK 41010 KB",
+  "C_05_Gaussian in the Wild- 3D Gaussian Splatting for Unconstrained Image Collections.pdf"
+ ],
+ [
+  "C06",
+  "WildGaussians: 3D Gaussian Splatting in the Wild",
+  "OK 13656 KB",
+  "C_06_WildGaussians- 3D Gaussian Splatting in the Wild.pdf"
+ ],
+ [
+  "C07",
+  "RustNeRF: Robust Neural Radiance Field with Low-Quality Images",
+  "OK 18913 KB",
+  "C_07_RustNeRF- Robust Neural Radiance Field with Low-Quality Images.pdf"
+ ],
+ [
+  "C08",
+  "TurboGS: Accelerating 3D Gaussian Splatting via Error-Guided Sparse Pixel Sampling and Optimization",
+  "OK 38441 KB",
+  "C_08_TurboGS- Accelerating 3D Gaussian Splatting via Error-Guided Sparse Pixel Sampling and Optimization.pdf"
+ ],
+ [
+  "C09",
+  "MAGE: Single Image to Material-Aware 3D via the Multi-View G-Buffer Estimation Model",
+  "OK 5985 KB",
+  "C_09_MAGE- Single Image to Material-Aware 3D via the Multi-View G-Buffer Estimation Model.pdf"
+ ],
+ [
+  "C10",
+  "A Hyperspectral Space of Skin Tones for Inverse Rendering of Biophysical Skin Properties",
+  "FAIL HTTP 405",
+  "C_10_A Hyperspectral Space of Skin Tones for Inverse Rendering of Biophysical Skin Properties.pdf"
+ ]
+]

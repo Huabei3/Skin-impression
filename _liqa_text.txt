@@ -1,0 +1,547 @@
+1
+LIQA: Lifelong Blind Image Quality Assessment
+Jianzhao Liu, Xin Li, Shukun An and Zhibo Chen, Senior Member, IEEE
+Abstract—Existing learning-based methods for blind image Clasification
+quality assessment (BIQA) are heavily dependent on large
+amounts of annotated training data, and usually suffer from
+a severe performance degradation when encountering the do-
+main/distribution shift problem. Thanks to the development of
+unsupervised domain adaptation (UDA), some works attempt to
+transfer the knowledge from a label-sufficient source domain
+to a label-free target domain under domain shift with UDA.
+However, it requires the coexistence of source and target data,
+which might be impractical for source data due to the privacy
+or storage issues. In this paper, we take the first step towards IQA
+the source-free unsupervised domain adaptation (SFUDA) in
+a simple yet efficient manner for BIQA to tackle the domain
+shift without access to the source data. Specifically, we cast
+the quality assessment task as a rating distribution prediction
+problem. Based on the intrinsic properties of BIQA, we present
+a group of well-designed self-supervised objectives to guide the
+adaptation of the BN affine parameters towards the target
+domain. Among them, minimizing the prediction entropy and
+maximizingthebatchpredictiondiversityaimtoencouragemore
+confident results while avoiding the trivial solution. Besides,
+based on the observation that the IQA rating distribution of Fig. 1: Illustration of the difference regarding the label be-
+singleimagefollowstheGaussiandistribution,weapplyGaussian
+tween classification task and IQA.
+regularization to the predicted rating distribution to make it
+more consistent with the nature of human scoring. Extensive
+experimentalresultsundercross-domainscenariosdemonstrated
+theeffectivenessofourproposedmethodtomitigatethedomain UDAmethodsforBIQAarerequiredtoaccessthesourcedata
+shift. when learning to adapt the model, which is impractical when
+thesourcedataisnotavailableduringtraining(e.g.,thosefrom
+surveillance cameras or hospitals). In this paper, we address
+I. INTRODUCTION
+an interesting but challenging UDA scenario in IQA where
+Blind image quality assessment (BIQA) aims to automati- only a trained source model and the unlabeled target data are
+cally predict the perceptual image quality without any infor- provided.
+mation of reference images. Recent years have witnessed the
+A natural idea is to directly adopt the source-free unsuper-
+impressive success of deep learning in BIQA area. However,
+vised domain adaptation (SFUDA) methods invented in high-
+learning-based methods rely heavily on abundant annotated
+level classification tasks. For example, SHOT [3] fine-tunes
+data. For BIQA whose annotation process is laborious and
+the feature encoder by information maximization loss and
+time-consuming,it’shardtoobtainlargeamountofdata,lead-
+self-supervisedpseudo-labeling.Unfortunately,withouttaking
+ing to the poor generalization under the cross-domain/cross-
+intoaccounttheessentialdifferencebetweenclassificationand
+dataset scenario. To alleviate the dependence of annotation,
+IQA, these methods will lead to inferior performance when
+someworks[1],[2]utilizetheunsuperviseddomainadaptation
+applied directly to the IQA task. Conventional IQA methods
+(UDA)techniquetotransferthelearnedknowledgefromlabel-
+onlyregressthescalarimagequalityscore,whileinthispaper
+sufficient source domain to label-free target domain in IQA
+we cast the quality assessment task as a rating distribution
+area. UCDA [1] adopts two-stage adaptation method, where
+prediction problem [1], [4], [5] with a novel probabilistic
+in the first stage a coarse adaptation is applied between the
+modeling method, in order to bridge the gap between the
+source and target domain, and in the second stage a fine-
+classification and IQA. In spite of this, there still exist large
+leveladaptationisappliedbetweentheconfidentanduncertain
+differencesthathampertheperformanceofapplyinghigh-level
+subdomains of target domain. Inspired by the transferability
+SFUDA methods to IQA.
+ofpairwisequalityrelationship,RankDA[2]adoptsmaximum
+As shown in Fig. 1, the label of the classification task and
+mean discrepancy (MMD) loss to align the ranking features
+the IQA task are quite different. For the classification task,
+extracted from source and target domains. However, existing
+the label is one-hot encoding with the probability of certain
+J. Liu, X. Li, S. An and Z. Chen are with the CAS Key Laboratory class being 100%. However, for the IQA task, one distorted
+of Technology in Geo-Spatial Information Processing and Application image will receive divergent opinions from different subjects
+System, University of Science and Technology of China, Hefei 230027,
+and people rarely reach an absolute consensus, thus resulting
+China (e-mail: jianzhao@mail.ustc.edu.cn; lixin666@mail.ustc.edu.cn;
+ask@mail.ustc.edu.cn;chenzhibo@ustc.edu.cn). in the uncertainty of the label. In order to further explore the
+2202
+luJ
+71
+]VC.sc[
+1v42180.7022:viXra
+---PAGE BREAK---
+2
+0.8
+0.6
+0.4
+0.2
+0.01.0 1.5 2.0 2.5 3.0 3.5 4.0
+MOS
+oitaR
+0.8
+0.6
+0.4
+0.2
+0.0 1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+Ranking
+(a) MOS distributions of KonIQ-
+10K
+ytilibaborP
+21.8% 14.5% 0.7
+23.6% 29.1% 0.6
+10.9%
+0.5
+0.4
+0.3
+0.2
+0.1
+0.0 1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+Ranking
+(b) 1.0<=MOS<1.5
+ytilibaborP
+2 1 4 8 . . 7 8 % % 0.7
+23.8% 21.1% 0.6
+11.6%
+0.5
+0.4
+0.3
+0.2
+0.1
+0.0 1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+Ranking
+(c) 1.5<=MOS<2.0
+ytilibaborP
+18.7% 27.6%
+23.9% 19.2%
+10.6%
+(d) 2.0<=MOS<3.5
+0.7 0.6 0.5
+0.4
+0.3
+0.2
+0.1
+0.0
+1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+Ranking
+ytilibaborP
+1 1 7 5 . . 7 4 % % 0.7 2 2 1 3 . . 0 3 % % 0.6 22.7% 0.5
+0.4
+0.3
+0.2
+0.1
+0.0
+1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+Ranking
+(e) 2.5<=MOS<3.0
+ytilibaborP
+18.3% 0.8 2 1 4 9 . . 3 9 % % 0.7 2 1 5 2 . . 3 1 % % 0.6
+0.5 0.4
+0.3
+0.2
+0.1
+0.0
+1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+Ranking
+(f) 3.0<=MOS<3.5
+ytilibaborP
+2 2 3 2 . . 3 0 % % 0.8 2 1 3 8 . . 6 6 % % 0.7 12.4% 0.6
+0.5 0.4
+0.3
+0.2
+0.1
+0.0
+1.0 1.5 2.0 2.5 3.0 3.5 4.0 4.5 5.0
+Ranking
+(g) 3.5<=MOS<4.0
+ytilibaborP
+21.8% 14.9% 29.7% 22.8% 10.9%
+(h) 4.0<=MOS<4.5
+Fig. 2: Clusters of distributions for images with different MOS ranges. The legend of each plot shows the percentage of these
+images associated with each cluster. The score distributions tend to be Gaussian.
+TABLEI:Goodness-of-Fit(GoF)measuredbyRMSEbetweendistributionsweusedtomodelthescoredistributionsofKonIQ-
+10K. The percentage in the bracket denotes the percentage of these images whose MOSs are within the corresponding range.
+RMSE MOSrange 1.0-1.5 1.5-2.0 2.0-2.5 2.5-3.0 3.0-3.5 3.5-4.0 4.0-4.5 Weighted
+Model (0.546%) (3.336%) (9.769%) (18.614%) (34.875%) (31.857%) (1.003%) Avg.
+Gaussian 0.0911 0.0387 0.0336 0.0158 0.0160 0.0360 0.0446 0.0254
+Gamma 0.0296 0.0456 0.0217 0.0362 0.0310 0.0852 0.0907 0.0494
+Weibull 0.0664 0.0597 0.0633 0.0323 0.0433 0.0249 0.0473 0.0381
+characteristics of the rating distributions of IQA, we collect the rating distributions of different images should be
+images with each subject’s annotation from KonIQ-10K [6]. diverse.
+KonIQ-10Kadoptsthesinglestimulusabsolutecategoryrating • The rating distributions can be closely approximated by
+method to collect the discrete rating ranging from 1 to 5. Gaussian functions. The highest point of the distribution
+The mean opinion score (MOS) is obtained by averaging all corresponds to the mean quality score.
+subjects’ ratings. As shown in Fig. 2, we first split the MOS Based on the above observations, we introduce three self-
+value into 7 segments and cluster the rating distributions of supervised training objectives respectively to make the pre-
+images whose mean quality score lines in a specific range. dicted distributions more consistent with the human scoring
+Following [7], we use k-means to generate 5 clusters for nature:
+each quality range, and visualize the rating distributions of • Entropy loss. We encourage more confident predictions
+these clusters. From Fig. 2, we can see that the clusters by minimizing the entropy of the predicted rating distri-
+of rating distributions tend to be approximated by Gaussian. bution for each single image.
+Besides,weemploythreedistributions:Gaussian,Gammaand • Diversity loss. We encourage the diversity of the predic-
+Weibull to conduct the Goodness-of-Fit (GoF) experiments tionsbetweendifferentimagesbymaximizingtheentropy
+respectively, and the RMSE measuring results are shown in of the averaged batch predictions. The diversity loss can
+Tabel I, which reveals that Gaussian functions can perform effectivelyavoidthetrivialsolutionofentropylosswhere
+adequately for simulating the rating distributions of IQA. alltheunlabeleddatahavethesamepredictionsthattend
+From the above preliminary experiments, we conclude that to be one-hot encoding.
+the rating distributions of IQA should follow three typical • Gaussian regularization loss. We constrain that the pre-
+characteristics: dicted distributions should follow the Gaussian distribu-
+• Theuncertaintyshouldberelativelysmall.Alltheratings tion.
+should be fluctuated around the mean quality scores. For Apart from the self-supervised training objectives specially
+example, a rating distribution is not expected to be like tailored for IQA, we also propose a more efficient and simple
+a uniform distribution with equal probabilities of each way to fine-tune the trained source network. Instead of fine-
+rating category. tuning the whole network or the whole feature extractor
+• The rating distributions of all images should be diverse. like most existing SFUDA methods [3], [8], we propose to
+Due to the distortion diversity and the content variation, re-calculate the BN statistics and only optimize the affine
+---PAGE BREAK---
+3
+parameters of batch normalization (BN) layers towards target Liu et al. [24] and Zhang et al. [25] attempted to solve
+domain. Inspired by some prior works aligning the BN statis- the continual learning of BIQA. UCDA [1] and RankDA [2]
+ticsbetweenthesourcedomainandthetargetdomain[9],[10], employed the unsupervised domain adaptation technique to
+wethinkthattheaffineparametersofBNcanwellcalibratethe transfer knowledge from the label-sufficient source domain to
+“source-style” features to “target-style” features. Specially, in the label-free target domain. Although the above UDA-based
+order to avoid the conflicts between multiple target domains, methods have achieved impressive performance, they are all
+we employ domain specific batch normalization (DSBN) [11] designed to utilize the source data when adapting the model,
+to separate domain-specific information, thus making it pos- which is impractical when the source data is unavailable
+sible to process multiple target domains simultaneously. Be- due to storage or private issues. In contrast, our work tries
+sides, thanks to the DSBN, the proposed method can also be to investigate how to achieve a more practical and flexible
+extendedtoanunsupervisedcontinuallearningscenariowhere adaptation without access to the source data.
+each target domain comes sequentially.
+In summary, our contributions can be summarized as fol-
+B. Unsupervised domain adaptation
+lows:
+• We take the first step towards the source-free unsuper- Unsupervised domain adaptation (UDA) is proposed to
+vised domain adaptation in the IQA area, which only tackle the domain shift when the labeled source data and the
+utilizes a trained source model and the unlabeled target unlabeledtargetdatafallfromdifferentdistributions.Thegoal
+domain data to solve UDA problems. ofUDAistoalignthedistributionsbetweenthesourceandthe
+• We design three self-supervised training objectives ac- targetdomains.ThemainstreamUDAmethodscanbecatego-
+cording to three observed IQA intrinsic properties, and rized into two directions: discrepancy-based approaches and
+demonstrate that simply fine-tuning the affine parameters adversary-based approaches. Discrepancy-based approaches
+oftheBNlayerscanachieveefficientandfastadaptation [26], [27] mostly use distance measures such as maximum
+to the target domain. mean dispcrepancy (MMD) [28], Wasserstein metric, correla-
+• We use domain-specific batch normalization layer to tion alignment (CORAL) [29], Kullback-Leibler (KL) diver-
+avoid the conflicts between different domains, which gence [30], and contrastive domain discrepancy (CDD) [31]
+makes it possible to process multiple target domains to measure the dissimilarity across domains. Adversary-based
+simultaneously. Besides, the proposed method can also approaches [32], [33] tend to obtain transferable and domain-
+be extended to unsupervised continual learning scenario. invariant features through an adversarial objective. However,
+the source data is not always available due to storage or
+privacy isssues in many real-world applications, which makes
+II. RELATEDWORKS
+the above UDA approaches unable to use. To address this
+A. Blind image quality assessment
+issue,source-freeUDAisproposed,whichadaptstothetarget
+BIQAaimstoautomaticallypredictthesubjectivequalityof domain only with target data and the model pre-trained on
+adistortedimagewithoutaccessinganyreferenceinformation. source domain provided. SHOT [3] proposed an information
+It can be roughly divided into two categories: distortion- maximization loss and a clustering-based pseudo labeling
+specific and general-purpose approaches [12]. Distortion- method to implicitly align representations from the target
+specific methods are designed for a particular distortion type domains to the source hypothesis. Ishii et al. [8] proposed
+(e.g.JPEG [13],blur[14]andsuper-resolution[15]).General- to minimize both the BN-statistics matching loss and the in-
+purpose methods design models based on the assumption that formation maximization loss to fine-tune the feature extractor.
+distortionswillbreaktheregularstatisticsextractedfromnatu- TENT [34] proposed to optimize the BN affine parameters
+ralimages[16],[17].Recently,deeplearninghassignificantly by simply minimizing the entropy of the predictions during
+advancedthedevelopmentofBIQA.Typically,learning-based test-time adaptation. Although several works have attempted
+BIQA methods [18], [19] usually employ the two-step net- toutilizeUDAtechniquetosolvethedomainshiftinIQA,the
+work, i.e., feature extraction and quality prediction. Pan et source-free UDA in IQA area is still undex-explored, which
+al. [20] employed a fully convolutional neural network to is an interesting but challenging topic.
+predict a pixel-by-pixel similar quality map and used a deep
+poolingnetworktoregressthequalitymapintoaqualityscore.
+III. PROBLEMDEFINITION
+In[21],Zhangetal.proposedadeepbilinearmodelthatworks
+for both synthetically and authentically distorted images. For a vanilla UDA task, we are usually given n labeled
+s
+Itisknownthatlearning-basedBIQAmodelsarevulnerable samples {xi,yi}ns from the source domain D where xi ∈
+s s i=1 s s
+to cross-distortion scenario generalization due to the limited X ,yi ∈Y ,andn unlabeledsamples{xi}nt fromthetarget
+s s s t t i=1
+number of images with subjective ratings, and therefore some domain D , where xi ∈ X . The goal of vanilla UDA is to
+t t t
+works are proposed to alleviate the poor generalizability of predict the target labels {yi}nt , where yi ∈ Y . We denote
+t i=1 t t
+BIQA models. RankIQA [22] ranked images in terms of the source task and target task as X → Y and X → Y ,
+s s t t
+image quality by using synthetically generated distortions, respectively. While for the source-free UDA, we are expected
+to address the problem of limited IQA dataset size. Zhang to learn a target function f : X → Y and infer {yi}nt
+t t t t i=1
+et al. [23] proposed an uncertainty-aware BIQA model and with only a pre-trained source function f :X →Y and the
+s s s
+a method of training it on multiple datasets simultaneously. unlabeled target data {xi}nt provided.
+t i=1
+---PAGE BREAK---
+4
+Pre-training Adaptation
+Feature Extractor Feature Extractor
+BN(s)
+DSBN DSBN BN(t 1 )
+BN(t)
+T
+DSBN
+Quality Prediction Quality Prediction
+Entropy loss
+Diversity loss
+Gaussian regularization
+Source data stream Target data stream
+Frozen Trainable
+Fig. 3: Framework of our proposed method. The dashed line means that the parameters are frozen while the solid line means
+that the parameters are trainable. During the adaptation stage, we simply optimize the affine parameters of the BN layers for
+each target domain.
+IV. APPROACH of two parts: feature extractor and quality prediction head
+In this section, we first illustrate how to cast the quality as- (several fully-connected layers). Given an input image x with
+sessmenttasktoaratingdistributionpredictiontask.Thenwe ground truth mean quality score µ and rating distribution q,
+introduce the source-free adaptation process of our proposed
+theactivationofthelastfullyconnectedlayerisz=φ(x;θ)=
+method. (z 1 ,··· ,z C ), where θ is the parameters of the IQA network
+φ. We use a softmax function to transform z into a probabiliy
+A. Discrete rating distribution construction and learning distribution:
+exp(z )
+qˆ = k . (4)
+To bridge the gap between the classfication and the IQA, k (cid:80) exp(z )
+j j
+we aim to cast the quality asessment task to a discrete
+Thegoalistofindθ togenerateadistributionqˆ thatissimilar
+rating distribution prediction task, which is helpful to transfer
+to q with the predicted mean quality score µˆ keeps close to
+the technologies from classification to IQA. Given the mean
+quality score µ and the variance σ2 of a single image, we µ. During training on the source domain, we construct the
+following learning objective:
+first model the rating distribution as a truncated Gaussian
+distribution [35] as Eq. 1: L=L +L =
+KL MSE
+p(l|µ,σ2)= (cid:82)
+r
+r
+1
+2 ϕ ϕ (µ (µ , , σ σ 2 2 ; ; l) l)dl ,r 1 <=l<=r 2 (1) E {xi}B
+i=1
+∈Xs (cid:34) − (cid:88)
+k
+q k logqˆ k +(cid:107)µ−µˆ(cid:107) 2 (cid:35) , (5)
+where l is the variable of the quality score, r and r are the
+1 2 C
+lowerandupperboundsofthequalityrange.ϕisthestandard whereµˆ = (cid:80) qˆ l andBisthemini-batchsize.L minizes
+(cid:16) (cid:17) k k KL
+normaldistributionwhereϕ(µ,σ2;l)= √ 2 1 πσ exp −(l 2 − σ µ 2 )2 . Kullback-Le k i = b 1 ler (KL) divergence between the predicted dis-
+To make this distribution discrete, we sample C quality levels tributionandtheground-truthdistribution.Inthisway,wecast
+at equal intervals, where C-level is crossponding to C classes the quality assessment task as a rating distribution prediction
+in classification. The k-th rating level l k is: task.
+k−1
+l = ∗(r −r )+r ,k ∈[1,C] (2)
+k C−1 2 1 1 B. Adaptation to target domain
+Then we construct the discrte rating distribution q = As shown in Fig. 3, during the adaptation process, we
+(q ,··· ,q ) using: freeze the parameters of all the network except for the affine
+1 C
+p(l |µ,σ2) parameters within the domain-specific batch normalization
+q k = (cid:80) p k (l |µ,σ2) , (3) (DSBN) layers. DSBN is just like the ordinary BN, but
+j j can work for multiple domains simultaneously. A BN layer
+(cid:80)
+C whitensactivationswithinamini-batchofBexamplesforeach
+where q = 1. L = (l ,··· ,l ) is the rating level set
+k 1 C channel dimension and transforms the whitened activations
+k=1
+C using affine parameters γ and β. DSBN allocates domain-
+(cid:80)
+and q l ≈ µ. A deep IQA network is usually composed
+k k specific affine parameters γ and β for each domain label
+d d
+k=1
+---PAGE BREAK---
+5
+TABLE II: Description of IQA databases. DisNum refers to the number of synthetic distortion types. MOS refers to Mean
+Opinion Score and a higher value denotes better perceptual quality. DMOS refers to Differential Mean Opinion Score and is
+inversely proportional to MOS. DisImageNum refers to the number of distorted images.
+Database Scenario DisNum SubjectiveTestingMethodology Annotation Range DistImageNum
+LIVE[36] Synthetic 5 Singlestimuluscontinuousqualityrating DMOS,Variance [0,100] 779
+CSIQ[37] Synthetic 6 Multistimulusabsolutecategoryrating DMOS,Variance [0,1] 866
+KADID-10K[38] Synthetic 25 Doublestimulusabsolutecategoryratingwithcrowdsourcing MOS,Variance [1,5] 10,125
+BID[39] Authentic - Singlestimuluscontinuousqualityrating MOS,Variance [0,5] 586
+KonIQ-10K[6] Authentic - Singlestimulusabsolutecategoryratingwithcrowdsourcing MOS,Variance [1,5] 10,073
+MOS=2.265 Prediction=2.0963→2.0865 Prediction=2.0963→2.0894 Prediction=2.0963→2.1062
+MOS=3.7706 Prediction=2.5265→2.0932 Prediction=2.5265→3.8531 Prediction=2.5265→3.8426
+Fig. 4: Comparison between differnent combinations of objectives. Adaptation results using Entro., Entro.+Div. and Entro.+
+Div.+Gau. are shown from left to right, respectively. Our method can produce more accurate results consistent with the nature
+of human scoring (Guassian distribution). To avoid overlap, we shift the x-coordinate a little for adapted results.
+d ∈ {s,t ,··· ,t }. Let v ∈ RB×H×W denote the activa- where during testing stage, µ¯˜ and (σ¯˜ ) 2 are directly used for
+1 T d d d
+tions of each channel from domain d, B is the mini-batch the testing examples in each domain d.
+size and H × W represents the spatial size. DSBN can be For the τ-th target domain t , we update the BN statistics
+τ
+defined as: andoptimizetheaffine-parameters{γ ,β }foreach
+tτ,m,h tτ,m,h
+BN layer m and channel h in the DSBN, where τ ∈
+DSBN (v [b,i,j];γ ,β )=γ ·vˆ [b,i,j]+β , (6)
+d d d d d d d {1,··· ,T}.Accordingtothethreeobservedcharacteristicsof
+IQA distributions, we design three self-supervised objectives:
+where vˆ [b,i,j] is the whitened activations:
+d
+Enropy loss, Diversity loss and Gaussian regularization loss.
+vˆ [b,i,j]= v d [b,i,j]−µ˜ d. (7) Entropy loss. Based on the observation that all the ratings
+d (cid:112)
+σ˜2+ε are fluctuated around the mean quality scores, we minimize
+d
+the entropy of the predicted rating distribution for each single
+ε is a small constant to avoid divide-by-zero, and µ˜ and σ˜
+d d image to encourage more confident predictions:
+are statistics (the mean and variance) of activations within a
+mini-batch: C
+(cid:80) (cid:80) v [b,i,j] L =−E (cid:88) qˆi logqˆi (12)
+µ˜ = b i,j d , (8) ent {xi}B i=1 ∈Xtτ k k
+d B·H ·W k=1
+where qˆi = δ(φ(xi;θ)) is the softmax output of the IQA
+σ˜2 = (cid:80) b (cid:80) i,j (v d [b,i,j]−µ˜ d )2 . (9) network φ with parameters θ. δ is the softmax funtion and
+d B·H ·W B is the mini-batch size.
+Diversity loss. Based on the observation that the rating
+During training, DSBN estimates the mean and variance of
+distritions of different images are diverse, we maximize the
+activations for each domain separately by exponential moving
+entropyoftheaveragedpredictionwithinamini-batchtomake
+average with update factor α:
+the results globally diverse:
+µ¯˜ ite+1 =(1−α)µ¯˜ ite +αµ˜ite+1. (10)
+d d d C
+(cid:88)
+(σ¯˜ite+1) 2 =(1−α)(σ¯˜ite) 2 +α(σ˜ite+1) 2 , (11) L div =− q¯ k logq¯ k , (13)
+d d d k=1
+---PAGE BREAK---
+6
+where q¯= E [δ(φ(xi;θ))] is the averaged predic- database contains 586 authentically distorted pictures taken
+{xi}B
+i=1
+∈Xtτ
+tion within a mini-batch. by human users in a variety of scenes, camera apertures, and
+Gaussian regularization loss. Based on the observation exposition times. The distorted images are mostly blurred,
+that the rating distributions can be closedly approximately by which include not only typical, easy-to-model blurring cases
+Gaussianfunctions,wedesigntheGaussianregularizationloss butalsomorecomplex,realisticones.TheMOSofeachimage
+to encourage the predicted predictions to be more consistent ranges from 0 to 5 and is collected using the single stimulus
+with the nature of human scoring: continuous rating method. KonIQ-10K database consists of
+10,073 authentically distorted images selected from a massive
+C
+L =−E (cid:88) q˜i logqˆi, (14) public multimedia database, YFCC100m [40]. The MOS of
+Gau {xi}B
+i=1
+∈Xtτ k k
+each image ranges from 1 to 5 and is collected by the single
+k=1
+stimulusabsolutecategoryratingmethodwithcrowdsourcing.
+where q˜ is the pseudo rating distribution:
+p(l |µˆ,σˆ2)
+q˜ = k . (15)
+k (cid:80) j p(l j |µˆ,σˆ2) B. Implementation details
+p is the truncated normal distribution defined in Eq. 1. µˆ To evaluate the performance of our proposed method under
+and σˆ2 are the estimated mean and variance of the prediced cross-domain scenario, we utilize the above 5 datasets to
+C construct 5×4 cross-domain settings. For each dataset, we
+rating distribution respectively. µˆ = (cid:80) qˆ l and σˆ2 =
+k k randomlysampled80%imagesfortraining,10%forvalidation
+k=1
+C and the left 10% for testing. Specially, for the synthetic
+(cid:80) qˆ (l −µˆ)2
+k k datasets, we split the datasets according to the reference
+k=1
+The total loss on T target domains can be defined by: imagesinordertoensurecontentdependence.Duringtraining
+we randomly cropped the images into 384 × 384, and during
+1 (cid:88)
+L = (Lτ −λτ Lτ +λτ Lτ ), (16) validation and testing, we cropped the images to 384 × 384
+total T ent div div Gau Gau
+τ in the center. We set the quality range lower bound r 1 and
+where λτ and λτ are hyperparameters of τ-th target the upper bound r 2 to 1 and 5, respectively. Then we linearly
+div Gau
+domainwhichbalancetheweightsofcorrespondinglossitems. rescaled the MOS/DMOS of each image to the range of [1-
+5] for all datasets, and the variance was also correspondingly
+scaled.Weempiricallysetthenumberofsampledratinglevels
+V. EXPERIMENTS
+C to 5.
+In this section, we first introduce the IQA datasets and
+We employ a pre-trained ResNet-18 (without the final FC
+the implementation details of our experiments. Then, we
+layers) as the feature extractor and use two FC − ReLU
+compareourmethodwithseveralstate-of-the-artmethodsand
+layersfollowedbyasoftmaxfunctionasthequalityprediction
+conduct ablation studies to verify the effectiveness of each
+head. We emprically set λ to 1.0 and λ to 0.2 for all
+div Gau
+itemofourdesignedself-supervisedloss.Finally,weshowthe
+targetdomainsinallexperiments.Whentrainingonthesource
+performance of our method under the unsupervised continual domain, the Adam optimizer [46] with a leaning rate of 1e−4
+learning setting.
+wasadoptedtominimizethelossdefinedinEq.5.Weadopted
+anearly-stoppingstrategyandchosethemodelthatperformed
+A. Datasets the best on the validation set as the pre-trained source model.
+Duringtheadaptationstage,weemployedtheAdamoptimizer
+Weconductcross-domainexperimentsonfiveIQAdatasets,
+with a leaning rate of 5e−5 to minimize the loss defined
+among which three are synthetically distorted (LIVE [36],
+in Eq. 16. We choose the adapted model which achieves
+CSIQ[37],KADID-10K[38])andtheothersareauthentically
+the lowest loss for testing. We adopted two performance
+distorted(BID[39]andKonIQ-10K[38]).Thesummarization
+criteria:Spearmanrank-ordercorrelationcoefficient(SROCC)
+of the five datasets is shown in Table II.
+and Pearson linear correlation coefficient (PLCC), to measure
+LIVEdatabaseincludes779syntheticallydistortedimages,
+prediction monotonicity and precision, respectively. Before
+which are generated from 29 reference images by corrupting
+computing PLCC, the predicted quality scores are passed
+themwithfivedistortiontypes.DMOSofeachdistortedimage
+through a non-linear logistic mapping function:
+rangesfrom0to100andiscollectedusingthesinglestimulus
+continuous quality rating method. CSIQ database consists of 1 1
+µˆ =β ( − )+β µˆ+β (17)
+866 synthetically distorted images which are derived from 30 1 2 exp(β (µˆ−β )) 4 5
+2 3
+original images distorted with six distortion types at four to
+We repeated 5 times for all experiments with different seeds
+five different intensity levels. The ratings are reported in the
+and got the average values of PLCC and SROCC for report.
+formofDMOSrangingfrom0to1usingmulti-stimulusabso-
+C. Performance evaluation
+lute category rating method. KADID-10K consists of 10,125
+distorted images derived from 81 pristine images considering In order to validate the effectiveness of our proposed
+25 different distortion types at 5 intensity levels. The MOS of methodundercross-domainscenario,weutilizethe5datasets
+each image ranges from 1 to 5 and is collected using double described in Section V-A to construct 5×4 cross-domain set-
+stimulus absolute category rating with crowdsourcing. BID tings, covering synthetic → synthetic, synthetic → authentic,
+---PAGE BREAK---
+7
+TABLE III: SROCC and PLCC performance comparisons of different algorithms under various cross-domain scenarios.
+SROCC/PLCC Target
+Source KADID-10K KonIQ-10K BID CSIQ LIVE
+Alg.
+NIQE[16] 0.3464/0.3792 0.4469/0.4600 0.3640/0.5046 0.4895/0.6645 0.8838/0.8876
+Trad. PIQE[41] 0.2424/0.3325 0.0843/0.1995 0.2376/0.2437 0.5512/0.6721 0.7787/0.7881
+BRISQUE[42] 0.2890/0.3704 0.3910/0.3815 0.2494/0.3341 0.5853/0.5912 0.9456/0.9399
+DBCNN[43] 0.8603/0.8666 0.5032/0.4584 0.5231/.5252 0.7408/0.6673 0.8658/0.8296
+HyperIQA[44] 0.8416/0.8429 0.4259/0.3855 0.3792/0.2937 0.7334/0.6699 0.8936/0.8304
+Lean.
+NIMA[4] 0.8400/0.8521 0.5876/6017 0.4817/0.4933 0.7455/0.7748 0.8262/0.8489
+KADID-10K RankIQA[22] 0.7406/0.7335 0.3517/0.2884 0.2292/0.1521 0.6298/0.6109 0.8063/0.8082
+MetaIQA[45] 0.8156/0.8246 0.5272/0.6362 0.2121/0.2017 0.5515/0.7077 0.8667/0.9071
+NoAdapt 0.6371/0.6233 0.5378/0.5084 0.7452/0.7666 0.8783/0.8847
+UCDA[1] 0.4958/0.5010 0.5499/0.5277 0.6794/0.7189 0.8969/0.8919
+UDA
+RankDA[2] 0.6364/0.5662 0.5273/0.578 0.7561/0.6402 0.7152/0.7024
+0.8355/0.8372
+TENT[34] 0.6735/0.6004 0.6186/0.6200 0.7482/0.7752 0.8515/0.8556
+SFUDA SHOT[3] 0.6839/0.6937 0.5622/0.5798 0.7588/0.7312 0.8553/0.8634
+Ours 0.7221/0.7124 0.5946/0.5982 0.7658/0.7855 0.8942/0.8867
+NoAdapt 0.5518/0.5821 0.7511/0.7645 0.7105/0.7608 0.7266/0.7226
+KonIQ-10K 0.8654/0.8784
+Ours 0.5829/0.6024 0.7574/0.7766 0.7699/0.8121 0.8577/0.8444
+NoAdapt 0.3761/0.4371 0.5751/0.6192 0.4481/0.4355 0.6159/0.5762
+BID 0.8082/0.7805
+Ours 0.3960/0.4606 0.6552/0.6579 0.4743/0.4432 0.6259/0.5933
+NoAdapt 0.5214/0.5836 0.6182/0.6118 0.5598/0.5447 0.9107/0.9024
+CSIQ 0.9608/0.9472
+Ours 0.5243/0.5973 0.6669/0.6744 0.5935/0.5996 0.9053/0.9035
+NoAdapt 0.4768/0.5230 0.7210/0.7387 0.6718/0.6926 0.7223/0.8003
+LIVE 0.9731/0.9573
+Ours 0.5319/0.5387 0.7165/0

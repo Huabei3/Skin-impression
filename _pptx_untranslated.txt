@@ -1,0 +1,4 @@
+未翻译文本清单（3 条）:
+S1: '\uf028：（+86） 198-8316-2352'
+S1: '\uf02a：kenzie123@foxmail.com | 22330091@zju.edu.cn'
+S4 NOTES: '建立复杂条件下肤色印象数据库④建立复杂条件下的肤色印象评价模型 四个目标（Research Question）'
