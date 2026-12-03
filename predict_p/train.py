@@ -436,16 +436,16 @@ def main() -> None:
         config["DATALOADER"]["prefetch_factor"] = int(args.prefetch_factor)
     if bool(args.persistent_workers):
         config["DATALOADER"]["persistent_workers"] = True
-    _apply_model_variant_overrides(config)
 
-    # ========== 实验子目录 ==========
-    # 如果指定了 --exp-name，将 OUTPUT_ROOT 改为 OUTPUT_ROOT/<exp_name>
-    # 这样后续 race overrides 会在子目录下创建 predict_p_{RACE}/checkpoints/
+    # ========== 实验子目录（F14：必须早于 variant overrides）==========
+    # 旧顺序：先 _apply_model_variant_overrides 再改 OUTPUT_ROOT ⇒ v3 的 OUTPUT_DIR
+    # 仍指向旧根，`--model-variant v3 --exp-name foo` 会落到 output/predict_p_v3。
     if args.exp_name is not None:
         exp_name = str(args.exp_name).strip()
         if exp_name:
             config["OUTPUT_ROOT"] = str(Path(config["OUTPUT_ROOT"]) / exp_name)
-    # ================================
+    _apply_model_variant_overrides(config)
+    # ==============================================================
 
     # ========== 人种分组训练覆盖 ==========
     if args.race is not None:
