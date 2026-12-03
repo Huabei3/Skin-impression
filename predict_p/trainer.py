@@ -458,6 +458,39 @@ class Trainer:
         if self.writer:
             self.writer.close()
 
+    @staticmethod
+    def _fingerprint(config: Dict) -> Dict[str, object]:
+        """F10: 记录"这份权重是哪版代码 / 哪套配置 / 哪份划分"训出来的。
+
+        旧 checkpoint 只有 config，没有 git hash 与 split 指纹 ⇒ 无法回答
+        "表里的数字对应哪个权重、哪个代码版本"（F21/F22 都卡在这上面）。
+        """
+        import hashlib
+        import subprocess
+
+        fp: Dict[str, object] = {
+            "git_hash": "unknown",
+            "attribute_names": config.get("ATTRIBUTE_HEAD_NAMES"),
+            "nan_handling": config.get("NAN_HANDLING"),
+            "split_strategy": config.get("SPLIT_STRATEGY"),
+            "model_variant": config.get("MODEL_VARIANT"),
+            "model_backbone": config.get("MODEL_BACKBONE", ""),
+            "ablation_fusion_type": config.get("ABLATION_FUSION_TYPE"),
+        }
+        try:
+            out = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                                 cwd=str(Path(__file__).resolve().parents[1]),
+                                 capture_output=True, timeout=5)
+            if out.returncode == 0:
+                fp["git_hash"] = out.stdout.decode("utf-8", "replace").strip()
+        except Exception:  # noqa: BLE001
+            pass
+        split_path = config.get("SPLIT_EXPORT_PATH")
+        if split_path and Path(str(split_path)).is_file():
+            fp["split_sha256"] = hashlib.sha256(Path(str(split_path)).read_bytes()).hexdigest()[:16]
+            fp["split_path"] = str(split_path)
+        return fp
+
     def _save_best(self, epoch: int, metrics: Dict[str, float]) -> None:
         ckpt = {
             "epoch": epoch,
@@ -465,6 +498,7 @@ class Trainer:
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict() if self.scheduler else None,
             "config": self.config,
+            "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
         }
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / "best_model.pth"
@@ -482,6 +516,7 @@ class Trainer:
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict() if self.scheduler else None,
             "config": self.config,
+            "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
         }
         torch.save(ckpt, ckpt_path)
