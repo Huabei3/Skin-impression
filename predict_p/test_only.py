@@ -335,6 +335,15 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
             # 区分"安全缺失"（如 face_only 缺 global_stream）与"危险缺失"
             missing, unexpected = trainer.model.load_state_dict(new_sd, strict=False)
             major_missing = [k for k in missing if "num_batches_tracked" not in k]
+            # F13: 缺失的是 score head ⇒ 说明 --attributes 与 ckpt 头不一致，
+            #      这些头会被随机初始化，指标毫无意义，必须中止而不是照常出表。
+            missing_heads = [k for k in major_missing if k.startswith(("score_heads.", "score_head."))]
+            if missing_heads:
+                raise RuntimeError(
+                    f"checkpoint 与当前模型的预测头不一致：{len(missing_heads)} 个 head 参数缺失"
+                    f"（例：{missing_heads[:3]}）。请让 --attributes 与 ckpt 的 "
+                    f"config['ATTRIBUTE_HEAD_NAMES'] 一致（不传 --attributes 会自动读取）。"
+                )
             if major_missing:
                 logger.warning(
                     f"Checkpoint loaded with strict=False: "
@@ -750,6 +759,23 @@ def export_to_xlsx(
     logger.info(f"Results exported to: {output_path}")
 
 
+def _read_ckpt_attributes(resume: str | None) -> list | None:
+    """F13: 从 checkpoint 的 config 里读 ATTRIBUTE_HEAD_NAMES（读不到返回 None）。"""
+    if not resume:
+        return None
+    p = Path(resume)
+    if p.is_dir():
+        p = p / "best_model.pth"
+    if not p.is_file():
+        return None
+    try:
+        ck = torch.load(str(p), map_location="cpu")
+    except Exception:  # noqa: BLE001
+        return None
+    names = (ck.get("config") or {}).get("ATTRIBUTE_HEAD_NAMES")
+    return list(names) if names else None
+
+
 def main():
     parser = argparse.ArgumentParser(description="Test-only inference with per-attribute export")
     parser.add_argument("--model-variant", choices=["v1", "v2", "v3"], default=None)
@@ -790,6 +816,9 @@ def main():
                         help="按通道归一化尺度，如 '2,8,10'（raw 通道仍用 128）")
     parser.add_argument("--ablation-loss-type", type=str, choices=["mse", "bce_smooth_l1"], default=None)
     parser.add_argument("--multi-head", action="store_true", default=False)
+    # F13: 训练侧有 --model-backbone {sit}，推理侧原先缺失 ⇒ SIT ckpt 无法复现
+    parser.add_argument("--model-backbone", choices=["", "sit"], default=None,
+                        help="'' = 原始双流；'sit' = Scale-Interaction Transformer（须与训练一致）")
     parser.add_argument("--attributes", type=str, default=None)
     parser.add_argument("--exp-name", type=str, default=None)
     parser.add_argument("--if_render", action="store_true", default=False,
@@ -857,10 +886,17 @@ def main():
         config["ABLATION_LOSS_TYPE"] = str(args.ablation_loss_type)
     if bool(args.multi_head):
         config["MULTI_HEAD"] = True
-        if args.attributes is None or str(args.attributes).strip().lower() == "all":
+        # F13: 不传 --attributes 时从 ckpt 的 config 读，避免与训练侧头顺序/数量不一致。
+        _ck_attrs = _read_ckpt_attributes(args.resume) if args.attributes is None else None
+        if _ck_attrs:
+            config["ATTRIBUTE_HEAD_NAMES"] = list(_ck_attrs)
+            logger.info(f"[ckpt] ATTRIBUTE_HEAD_NAMES 取自 checkpoint：{_ck_attrs}")
+        elif args.attributes is None or str(args.attributes).strip().lower() == "all":
             config["ATTRIBUTE_HEAD_NAMES"] = list(ALL_ATTRIBUTES)
         else:
             config["ATTRIBUTE_HEAD_NAMES"] = [s.strip() for s in str(args.attributes).split(",") if s.strip()]
+    if args.model_backbone is not None:
+        config["MODEL_BACKBONE"] = str(args.model_backbone)      # F13
     if args.no_pretrained:
         config["MODEL"]["face_stream"]["rgb_pretrained"] = False
         config["MODEL"]["global_stream"]["pretrained"] = False
