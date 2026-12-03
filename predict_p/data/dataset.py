@@ -58,7 +58,8 @@ class FacialPreferenceDataset(Dataset):
                  lab_point_csv: Optional[str] = None,
                  attribute_gt_dir: Optional[str] = None,
                  attribute_names: Optional[List[str]] = None,
-                 strict_split: bool = False):
+                 strict_split: bool = False,
+                 nan_handling: str = "loss_mask"):
         """
         初始化数据集
         
@@ -84,6 +85,13 @@ class FacialPreferenceDataset(Dataset):
         self.seed = seed
         self.split_strategy = split_strategy
         self.strict_split = bool(strict_split)     # F03: True 时拒绝样本级划分
+        # F09: 缺失属性 GT 的处理方式（此前是死参数，实际恒为 loss_mask 行为）
+        #   "loss_mask"    : target 填 0.0 + mask 0（默认，等价于历史行为）
+        #   "fallback_0.5" : target 填 0.5 + mask 1（会真的把 0.5 当标签学习）
+        #   "skip_sample"  : 任一属性缺失就丢弃该样本
+        self.nan_handling = str(nan_handling or "loss_mask").strip().lower()
+        if self.nan_handling not in {"loss_mask", "fallback_0.5", "skip_sample"}:
+            raise ValueError(f"未知 nan_handling: {self.nan_handling}")
         self.load_uv = bool(load_uv)
         self.uv_is_hist = bool(uv_is_hist)
         self.uv_log_ratio = bool(uv_log_ratio)
@@ -249,6 +257,7 @@ class FacialPreferenceDataset(Dataset):
             数据项列表，每项包含文件路径和标签
         """
         data_items = []
+        n_skipped_attr = 0      # F09: nan_handling="skip_sample" 时被丢弃的样本数
         
         # 加载Excel文件
         excel_file = pd.ExcelFile(self.gt_excel_path)
@@ -316,6 +325,16 @@ class FacialPreferenceDataset(Dataset):
                     logger.warning(f"Global RGB file not found: {global_rgb_path}, fallback to face_rgb_path")
                     global_rgb_path = face_rgb_path
                 
+                # F09: 属性 target 由 nan_handling 决定（loss_mask 填 0.0 / fallback_0.5 填 0.5 /
+                #      skip_sample 直接丢样本）。NaN 不会进 BCE，权重不会被污染。
+                if self._attr_names:
+                    _scores, _mask, _skip = self._build_attr_targets(original_name)
+                    if _skip:
+                        n_skipped_attr += 1
+                        continue
+                else:
+                    _scores, _mask = (), ()
+
                 # 添加数据项
                 data_item = {
                     'face_rgb_path': str(face_rgb_path),
@@ -326,17 +345,8 @@ class FacialPreferenceDataset(Dataset):
                     'preference_center': (a_star, b_star),
                     'lab_point': self._lab_point.get(str(original_name).strip(),
                                  (np.nan, np.nan, np.nan)),   # A13/A14/A15
-                    # 无效属性填 0.0 而不是 NaN（复刻 full_v3_loss_mask 的 NaN 处理；
-                    # 否则 BCEWithLogitsLoss 会算出 NaN → 权重被污染 → train_loss=inf）
-                    'attribute_scores': tuple(
-                        float(_v) if np.isfinite(_v) else 0.0
-                        for _v in (self._attr_score.get(str(original_name).strip(), {}).get(_a, np.nan)
-                                   for _a in self._attr_names)) if self._attr_names else (),
-                    # 1=有效 / 0=该属性该受试者未测
-                    'attribute_mask': tuple(
-                        1.0 if np.isfinite(_v) else 0.0
-                        for _v in (self._attr_score.get(str(original_name).strip(), {}).get(_a, np.nan)
-                                   for _a in self._attr_names)) if self._attr_names else (),
+                    'attribute_scores': _scores,
+                    'attribute_mask': _mask,
                     'attribute_lab': tuple(
                         _v for _a in self._attr_names
                         for _v in self._attr_lab.get(str(original_name).strip(), {}).get(_a, (np.nan,) * 3)
@@ -353,7 +363,9 @@ class FacialPreferenceDataset(Dataset):
             except Exception as _e:
                 logger.warning(f"[data_check] export failed: {_e}")
 
-        logger.info(f"Total loaded samples: {len(data_items)}")
+        logger.info(f"Total loaded samples: {len(data_items)}"
+                    + (f"（nan_handling=skip_sample 丢弃 {n_skipped_attr} 条属性不全的样本）"
+                       if n_skipped_attr else ""))
         return data_items
 
     @staticmethod
@@ -405,6 +417,25 @@ class FacialPreferenceDataset(Dataset):
             if sx:
                 parts.append(sx.lower())
         return sorted(set(parts)) if parts else None
+
+    def _build_attr_targets(self, original_name: str):
+        """F09: 按 self.nan_handling 生成 (scores, mask, skip)。
+
+        旧实现无论传什么 --nan-handling，都走 loss_mask 分支
+        （`attribute_scores` 里 `else 0.0`、mask `else 0.0`），参数是死的。
+        """
+        name = str(original_name).strip()
+        per_name = self._attr_score.get(name, {})
+        raw = [per_name.get(a, float("nan")) for a in self._attr_names]
+        have = [bool(np.isfinite(v)) for v in raw]
+
+        if self.nan_handling == "skip_sample" and not all(have):
+            return None, None, True
+        if self.nan_handling == "fallback_0.5":
+            return (tuple(float(v) if ok else 0.5 for v, ok in zip(raw, have)),
+                    tuple(1.0 for _ in raw), False)
+        return (tuple(float(v) if ok else 0.0 for v, ok in zip(raw, have)),
+                tuple(1.0 if ok else 0.0 for ok in have), False)
 
     def _guard_attribute_gt(self, attribute_gt_dir) -> None:
         """F08: 多属性头却没有任何属性 GT 时直接中止。
@@ -1286,6 +1317,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
+        nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
     )
     
     val_dataset = FacialPreferenceDataset(
@@ -1312,6 +1344,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
+        nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
     )
     
     test_dataset = FacialPreferenceDataset(
@@ -1338,6 +1371,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
+        nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
     )
     
     # 创建数据加载器

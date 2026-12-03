@@ -215,12 +215,12 @@ def main() -> None:
     parser.add_argument(
         "--nan-handling",
         type=str,
-        default="fallback_0.5",
-        choices=["fallback_0.5", "skip_sample", "loss_mask"],
-        help="How to handle NaN GT values in multi-attribute mode. "
-             "fallback_0.5: replace NaN with 0.5 (default, keeps sample). "
-             "skip_sample: drop the entire sample if any attribute is NaN. "
-             "loss_mask: mask NaN positions in loss (keeps sample, excludes NaN heads from gradient).",
+        default="loss_mask",
+        choices=["loss_mask", "fallback_0.5", "skip_sample"],
+        help="缺失属性 GT 的处理方式（F09：此前该参数是死参数，dataset 恒按 loss_mask 执行）。 "
+             "loss_mask (默认): target 填 0.0 + mask 0，只按有效样本归一 —— 等价于历史行为。 "
+             "fallback_0.5: target 填 0.5 + mask 1（会把 0.5 当真实标签学习）。 "
+             "skip_sample: 任一属性缺失即丢弃该样本（样本数会明显减少）。",
     )
     parser.add_argument(
         "--batch-size",
