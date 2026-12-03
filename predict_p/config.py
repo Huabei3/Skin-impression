@@ -126,6 +126,8 @@ class Config:
         "label_smoothing": 0.01,
         "extreme_weighting": {"enabled": True, "lambda": 2.0, "gamma": 2.0},
         "pearson_weight": 3,
+        # F24: Pearson 项参与所需的最小有效样本数（低于此值跳过该项，避免小 batch/低覆盖 head 的 r 爆炸）
+        "pearson_min_samples": 8,
     }
 
     # ==================== Device/Logging ====================

@@ -24,6 +24,8 @@ class ScoreOnlyLoss(nn.Module):
 
         self.label_smoothing = float(loss_cfg.get("label_smoothing", 0.0))
         self.pearson_weight = float(loss_cfg.get("pearson_weight", 0.0))
+        # F24: Pearson 项至少需要这么多个有效样本才参与，避免小 batch/低覆盖 head 的 r 爆炸
+        self.pearson_min_samples = int(loss_cfg.get("pearson_min_samples", 8))
 
         ew_cfg = loss_cfg.get("extreme_weighting", {}) or {}
         self.ew_enabled = bool(ew_cfg.get("enabled", True))
@@ -98,22 +100,23 @@ class ScoreOnlyLoss(nn.Module):
 
         score_loss = 0.5 * bce + 0.5 * reg
 
-        pearson_loss_val = 0.0
+        # F24: 保持 tensor（旧实现 float(...item()) 使这一项对梯度贡献恒为 0）
+        pearson_loss = pred_prob.new_tensor(0.0)
         if self.pearson_weight > 0.0 and pred_prob.numel() > 1:
             p_sel, t_sel = pred_prob, target_for_corr
             if mask is not None:
                 sel = mask.to(device=pred_prob.device).view(-1, 1).expand_as(pred_prob) > 0.5
-                if int(sel.sum()) < 2:
-                    p_sel = None
-                else:
-                    p_sel, t_sel = pred_prob[sel], target_for_corr[sel]
+                p_sel = None if int(sel.sum()) < self.pearson_min_samples else pred_prob[sel]
+                t_sel = target_for_corr[sel]
+            elif pred_prob.numel() < self.pearson_min_samples:
+                p_sel = None
             if p_sel is not None:
                 corr = self._pearson_corr(p_sel, t_sel)
                 if torch.isfinite(corr):
-                    pearson_loss_val = float((1.0 - corr).item())
+                    pearson_loss = 1.0 - corr
 
-        total = score_loss + self.pearson_weight * pearson_loss_val
-        return total, float(score_loss.item()), pearson_loss_val
+        total = score_loss + self.pearson_weight * pearson_loss
+        return total, float(score_loss.item()), float(pearson_loss.detach().item())
 
     def forward(
         self,
