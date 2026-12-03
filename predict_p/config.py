@@ -40,6 +40,9 @@ class Config:
     # F03: True 时，样本级划分（stable_by_id_hash / legacy / by_original_prefix）
     # 会直接 raise，防止"忘写 --race"导致静默身份泄漏。
     STRICT_SPLIT = False
+    # F08: 多 head 但 target 只有 1 列时，默认报错（防止"10 个 head 学同一个标签"）。
+    # 只有在确实想共享同一标签时才置 True。
+    ALLOW_SHARED_TARGET = False
     TEST_SPLIT_SOURCE = "subset"
     # manual_prefix 策略专用：手动指定进入 val/test 的 original_name 前缀列表
     # 前缀格式：从 original_name（如 f08rrs02_01）去掉末尾 _数字 后缀，即 f08rrs02

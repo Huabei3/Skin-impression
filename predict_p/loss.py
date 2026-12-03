@@ -32,6 +32,9 @@ class ScoreOnlyLoss(nn.Module):
         self.ew_lambda = float(ew_cfg.get("lambda", 2.0))
         self.ew_gamma = float(ew_cfg.get("gamma", 2.0))
 
+        # F08: 多 head 但 target 只有 1 列 ⇒ 默认报错，不再静默 expand
+        self.allow_shared_target = bool(config.get("ALLOW_SHARED_TARGET", False))
+
         self.bce_logits = nn.BCEWithLogitsLoss(reduction="none")
         self.smooth_l1 = nn.SmoothL1Loss(reduction="mean")
         # F01: 逐元素版本，供 masked 分支做 (loss * mask).sum() / mask.sum()
@@ -141,7 +144,13 @@ class ScoreOnlyLoss(nn.Module):
             if target_score.dim() == 1:
                 target_score = target_score.unsqueeze(1)
             if target_score.shape[1] == 1 and num_heads > 1:
-                # 所有 head 共享同一个 target（fallback）
+                # F08: 这是"多属性 GT 没加载进来"的典型信号，默认报错而不是静默 expand
+                if not self.allow_shared_target:
+                    raise RuntimeError(
+                        f"pred 有 {num_heads} 个 head，但 target 只有 1 列 —— 多属性 GT 没有生效，"
+                        "10 个 head 会学同一个标签。请检查 --attribute-gt-dir / toMax_gt_*.xlsx；"
+                        "确实要共享标签时加 config ALLOW_SHARED_TARGET=True。"
+                    )
                 target_score = target_score.expand(-1, num_heads)
 
             total = pred_score_logits.new_tensor(0.0)

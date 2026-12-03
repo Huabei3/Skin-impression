@@ -134,6 +134,8 @@ class FacialPreferenceDataset(Dataset):
                         self._attr_lab.setdefault(_name, {})[_attr] = _lab
             logger.info(f"[attr-gt] loaded {len(self._attr_names)} attrs from {_gt_dir}, "
                         f"names={len(self._attr_score)}")
+        # F08: 声明了多属性 head、却一个属性的 GT 都没读进来 ⇒ 立刻失败。
+        self._guard_attribute_gt(attribute_gt_dir)
         # ==============================================================
 
         # 全局图根目录：默认回退到 face_rgb_root，便于兼容旧配置
@@ -403,6 +405,23 @@ class FacialPreferenceDataset(Dataset):
             if sx:
                 parts.append(sx.lower())
         return sorted(set(parts)) if parts else None
+
+    def _guard_attribute_gt(self, attribute_gt_dir) -> None:
+        """F08: 多属性头却没有任何属性 GT 时直接中止。
+
+        旧行为是静默退化：`__getitem__` 不产出 attribute_scores ⇒ trainer 退回
+        preference_score ⇒ loss 的 expand 兜底让 10 个 head 学同一个标签（S1 的复活路径）。
+        """
+        if not self._attr_names or self._attr_score:
+            return
+        why = ("attribute_gt_dir 为空" if not attribute_gt_dir
+               else f"{Path(attribute_gt_dir)} 下没有可读的 toMax_gt_*.xlsx")
+        raise RuntimeError(
+            f"[attr-gt] 声明了 {len(self._attr_names)} 个属性 head"
+            f"（{','.join(self._attr_names[:3])}…），但没加载到任何属性 GT（{why}）。"
+            "继续训练会让所有 head 学同一个标签，已中止；"
+            "若确实只训单目标，请去掉 --multi-head / --attributes。"
+        )
 
     @staticmethod
     def _load_npy_fix(path: str) -> np.ndarray:
