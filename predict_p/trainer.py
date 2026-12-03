@@ -79,6 +79,8 @@ class Trainer:
             self.writer = SummaryWriter(log_dir=str(self.config["LOG_DIR"]))
 
         self.best_val_loss = float("inf")
+        # F02: 择优判据改为 val_Pearson_r（01Preference head）；val_loss 仅作记录
+        self.best_val_r = -float("inf")
         self.patience_counter = 0
         self.start_epoch = 0
 
@@ -149,9 +151,12 @@ class Trainer:
         # 训练状态
         self.start_epoch = int(ckpt.get("epoch", -1)) + 1
         self.best_val_loss = float(ckpt.get("metrics", {}).get("val_loss", float("inf")))
+        # F02: 同时恢复 best_val_r，避免 resume 后把第一个 epoch 误判为 best
+        self.best_val_r = float(ckpt.get("metrics", {}).get("pearson_r", -float("inf")))
         self.patience_counter = 0  # resume 时重置 patience
 
-        logger.info(f"  Resuming from epoch {self.start_epoch} (best_val_loss={self.best_val_loss:.4f})")
+        logger.info(f"  Resuming from epoch {self.start_epoch} "
+                    f"(best_val_r={self.best_val_r:.4f}, best_val_loss={self.best_val_loss:.4f})")
 
     @staticmethod
     def _maybe_normalize_target_score(target_score: torch.Tensor) -> torch.Tensor:
@@ -371,7 +376,11 @@ class Trainer:
             else:
                 pred_logits = model_out
             pred_logits = torch.nan_to_num(pred_logits, nan=0.0, posinf=1e6, neginf=-1e6)
-            loss, _ = self.criterion(pred_logits, target_score)
+            # F02: 验证损失也必须带 mask，否则未测属性的 0.0 目标会把 val_loss 打脏
+            val_attr_mask = batch.get("attribute_mask", None)
+            if val_attr_mask is not None:
+                val_attr_mask = val_attr_mask.to(self.device, non_blocking=True)
+            loss, _ = self.criterion(pred_logits, target_score, val_attr_mask)
             if torch.isfinite(loss):
                 losses.append(float(loss.item()))
 
@@ -395,6 +404,16 @@ class Trainer:
         metrics["val_loss"] = float(np.mean(losses))
         return metrics
 
+    def _is_improved(self, val_m: Dict[str, float]) -> bool:
+        """F02: 择优判据 = val_Pearson_r（01Preference head）。
+
+        旧实现用 `val_loss`，而 `val_loss = score_loss + pearson_weight·(1-r)`，
+        量级被 3(1-r) 主导，等于"隐式按 r 选模"且被未测属性的 0.0 目标污染。
+        没有可用的 r（val 集为空 / 只有 1 个样本）时判为"未改进"。
+        """
+        cur_r = float(val_m.get("pearson_r", float("nan")))
+        return bool(np.isfinite(cur_r)) and cur_r > self.best_val_r
+
     def train(self) -> None:
         num_epochs = int(self.config["TRAINING"].get("num_epochs", 1))
         patience = int(self.config["TRAINING"].get("early_stopping_patience", 20))
@@ -407,7 +426,9 @@ class Trainer:
             logger.info(
                 f"Epoch {epoch+1}/{num_epochs} "
                 f"train_loss={train_m['loss']:.4f} val_loss={val_m['val_loss']:.4f} "
-                f"mae={val_m.get('mae', float('nan')):.4f} pearson={val_m.get('pearson', float('nan')):.4f}"
+                f"mae={val_m.get('mae', float('nan')):.4f} "
+                f"val_r={val_m.get('pearson_r', float('nan')):.4f} "
+                f"best_val_r={self.best_val_r:.4f}"
             )
 
             if self.writer:
@@ -415,14 +436,15 @@ class Trainer:
                 self.writer.add_scalar("Val/Loss", val_m["val_loss"], epoch)
                 if "mae" in val_m:
                     self.writer.add_scalar("Val/MAE", val_m["mae"], epoch)
-                if "pearson" in val_m:
-                    self.writer.add_scalar("Val/Pearson", val_m["pearson"], epoch)
+                if "pearson_r" in val_m:
+                    self.writer.add_scalar("Val/Pearson", val_m["pearson_r"], epoch)
 
-            improved = val_m["val_loss"] < self.best_val_loss
+            improved = self._is_improved(val_m)
             if improved:
-                self.best_val_loss = val_m["val_loss"]
+                self.best_val_r = float(val_m["pearson_r"])
+                self.best_val_loss = float(val_m["val_loss"])   # 仅记录，不再当判据
                 self.patience_counter = 0
-                self._save_best(epoch, val_m)
+                self._save_best(epoch, {**val_m, "selected_by": "val_pearson_r"})
             else:
                 self.patience_counter += 1
 
