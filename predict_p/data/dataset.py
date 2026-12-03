@@ -20,6 +20,18 @@ import openpyxl
 logger = logging.getLogger(__name__)
 
 
+def _infer_hflip_p(transform) -> float:
+    """F15: 从 transform 里读出水平翻转概率；没有 RandomHorizontalFlip ⇒ 0.0。
+
+    这样做让 `AUGMENTATION.horizontal_flip=False` 真正生效（旧实现无条件 p=0.5）。
+    """
+    if isinstance(transform, transforms.Compose):
+        for t in transform.transforms:
+            if isinstance(t, transforms.RandomHorizontalFlip):
+                return float(t.p)
+    return 0.0
+
+
 class FacialPreferenceDataset(Dataset):
     """人脸颜色喜好度数据集"""
     
@@ -45,7 +57,8 @@ class FacialPreferenceDataset(Dataset):
                  split_export_path: Optional[str] = None,
                  lab_point_csv: Optional[str] = None,
                  attribute_gt_dir: Optional[str] = None,
-                 attribute_names: Optional[List[str]] = None):
+                 attribute_names: Optional[List[str]] = None,
+                 strict_split: bool = False):
         """
         初始化数据集
         
@@ -70,6 +83,7 @@ class FacialPreferenceDataset(Dataset):
         self.transform = transform
         self.seed = seed
         self.split_strategy = split_strategy
+        self.strict_split = bool(strict_split)     # F03: True 时拒绝样本级划分
         self.load_uv = bool(load_uv)
         self.uv_is_hist = bool(uv_is_hist)
         self.uv_log_ratio = bool(uv_log_ratio)
@@ -438,7 +452,7 @@ class FacialPreferenceDataset(Dataset):
 
     @staticmethod
     def _extract_id_from_name(name: str) -> Optional[str]:
-        """从子文件夹/Sheet 名（如 f01i/m01r）中提取两位编号。
+        r"""从子文件夹/Sheet 名（如 f01i/m01r）中提取两位编号。
 
         规则：匹配 ^[fm](\d{2})[ir]$，匹配成功返回两位数字，否则返回 None。
         """
@@ -771,6 +785,13 @@ class FacialPreferenceDataset(Dataset):
         """按 split_strategy 选择切分实现。"""
         strategy_raw = (getattr(self, "split_strategy", None) or "stable_by_id_hash").strip().lower()
         if strategy_raw in {"stable", "stable_by_id", "stable_by_id_hash", "by_id", "hash"}:
+            # F03: 该策略是"样本级"划分 —— 同一受试者的图会同时出现在 train/test。
+            # 默认只告警；配置 STRICT_SPLIT=True 时直接拒绝，避免静默泄漏。
+            msg = ("split_strategy=stable_by_id_hash 是【样本级】划分：同一受试者的图像会同时出现在 "
+                   "train/val/test（身份泄漏）。论文口径的受试者级划分请用 --race（manual_prefix）。")
+            if bool(getattr(self, "strict_split", False)):
+                raise ValueError(msg + " [STRICT_SPLIT=True，已中止]")
+            logger.warning(msg)
             return self._split_dataset_by_items_stable_by_id_hash()
         if strategy_raw in {"stable_by_original_prefix", "stable_by_prefix", "stable_by_group", "group"}:
             return self._split_dataset_by_items_stable_by_original_prefix()
@@ -980,7 +1001,10 @@ class FacialPreferenceDataset(Dataset):
             face_rgb = F.resize(face_rgb_img, face_input_size)
             global_rgb = F.resize(global_rgb_img, face_input_size)
             # 随机水平翻转（共同）
-            if torch.rand(1).item() < 0.5:
+            # F15: 翻转概率从 transform 推断（没有 RandomHorizontalFlip ⇒ 不翻转），
+            #      旧实现无条件 p=0.5，导致 AUGMENTATION.horizontal_flip 实际无效。
+            flip_p = _infer_hflip_p(self.transform)
+            if flip_p > 0.0 and torch.rand(1).item() < flip_p:
                 face_rgb = F.hflip(face_rgb)
                 global_rgb = F.hflip(global_rgb)
             # 随机旋转（共同）
@@ -1141,6 +1165,10 @@ def get_data_transforms(config: Dict, split: str = 'train') -> transforms.Compos
         ]
         if not bool(augmentation.get("enable_color_jitter", True)):
             transform_list = [t for t in transform_list if not isinstance(t, transforms.ColorJitter)]
+        # F15: AUGMENTATION.horizontal_flip 现在真的生效（旧实现无论配置如何都以 p=0.5 翻转）
+        if not bool(augmentation.get("horizontal_flip", True)):
+            transform_list = [t for t in transform_list
+                              if not isinstance(t, transforms.RandomHorizontalFlip)]
     else:
         # 验证/测试集：仅基本预处理
         transform_list = [
@@ -1175,6 +1203,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
     test_ratio = config['TEST_RATIO']
     batch_size = config['TRAINING']['batch_size']
     split_strategy = config.get("SPLIT_STRATEGY", "stable_by_id_hash")
+    strict_split = bool(config.get("STRICT_SPLIT", False))     # F03
     allowed_scenes = config.get("SCENES", None)
     
     # manual_prefix 策略专用配置
@@ -1227,6 +1256,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         allowed_ids=_train_ids,
         global_rgb_root=global_rgb_root,
         split_strategy=split_strategy,
+        strict_split=strict_split,
         load_uv=load_uv,
         uv_is_hist=uv_is_hist,
         uv_log_ratio=uv_log_ratio,
@@ -1252,6 +1282,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         allowed_ids=_train_ids,
         global_rgb_root=global_rgb_root,
         split_strategy=split_strategy,
+        strict_split=strict_split,
         load_uv=load_uv,
         uv_is_hist=uv_is_hist,
         uv_log_ratio=uv_log_ratio,
@@ -1277,6 +1308,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         allowed_ids=_test_ids,
         global_rgb_root=global_rgb_root,
         split_strategy=split_strategy,
+        strict_split=strict_split,
         load_uv=load_uv,
         uv_is_hist=uv_is_hist,
         uv_log_ratio=uv_log_ratio,
