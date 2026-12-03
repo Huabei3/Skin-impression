@@ -20,6 +20,40 @@ import openpyxl
 logger = logging.getLogger(__name__)
 
 
+def _resize_keep_aspect(img: "Image.Image", size) -> "Image.Image":
+    """F07: 等比缩放到能放进 `size` 的最大尺寸，再用黑色居中填充到 `size`。
+
+    旧实现 `F.resize(img, (224,224))` / `transforms.Resize((224,224))` 是**非等比**拉伸，
+    4:3 / 16:9 的原图会被压扁，且 face 流与 global 流各按自己的比例变形（形变幅度不同），
+    直接污染"肤色面积占比"这类与任务强相关的线索。
+    """
+    W, H = int(size[1]), int(size[0])          # PIL 用 (w, h)
+    iw, ih = img.size
+    if iw <= 0 or ih <= 0:
+        return Image.new("RGB", (W, H), (0, 0, 0))
+    scale = min(W / iw, H / ih)
+    nw, nh = max(1, int(round(iw * scale))), max(1, int(round(ih * scale)))
+    resized = img.resize((nw, nh), Image.BICUBIC)
+    if (nw, nh) == (W, H):
+        return resized
+    canvas = Image.new("RGB", (W, H), (0, 0, 0))
+    canvas.paste(resized, ((W - nw) // 2, (H - nh) // 2))
+    return canvas
+
+
+class ResizeKeepAspect:
+    """F07: 可放进 transforms.Compose 的等比缩放 + 填充算子（保持与 Resize 相同的 size 语义）。"""
+
+    def __init__(self, size):
+        self.size = tuple(size) if isinstance(size, (tuple, list)) else (size, size)
+
+    def __call__(self, img):
+        return _resize_keep_aspect(img, self.size)
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"ResizeKeepAspect(size={self.size})"
+
+
 def _infer_hflip_p(transform) -> float:
     """F15: 从 transform 里读出水平翻转概率；没有 RandomHorizontalFlip ⇒ 0.0。
 
@@ -59,7 +93,8 @@ class FacialPreferenceDataset(Dataset):
                  attribute_gt_dir: Optional[str] = None,
                  attribute_names: Optional[List[str]] = None,
                  strict_split: bool = False,
-                 nan_handling: str = "loss_mask"):
+                 nan_handling: str = "loss_mask",
+                 image_resize_mode: str = "pad"):
         """
         初始化数据集
         
@@ -92,6 +127,10 @@ class FacialPreferenceDataset(Dataset):
         self.nan_handling = str(nan_handling or "loss_mask").strip().lower()
         if self.nan_handling not in {"loss_mask", "fallback_0.5", "skip_sample"}:
             raise ValueError(f"未知 nan_handling: {self.nan_handling}")
+        # F07: "pad" 等比缩放+填充（默认）| "stretch" 旧的非等比拉伸
+        self.resize_mode = str(image_resize_mode or "pad").strip().lower()
+        if self.resize_mode not in {"pad", "stretch"}:
+            raise ValueError(f"未知 image_resize_mode: {self.resize_mode}")
         self.load_uv = bool(load_uv)
         self.uv_is_hist = bool(uv_is_hist)
         self.uv_log_ratio = bool(uv_log_ratio)
@@ -1042,14 +1081,19 @@ class FacialPreferenceDataset(Dataset):
         if self.split == 'train':
             face_input_size = (224, 224)
             if isinstance(self.transform, transforms.Compose):
-                # 尝试从 config 派生的 transform 中推断输入尺寸
+                # 尝试从 config 派生的 transform 中推断输入尺寸（Resize 或 ResizeKeepAspect）
                 for t in self.transform.transforms:
-                    if isinstance(t, transforms.Resize):
-                        face_input_size = t.size if isinstance(t.size, tuple) else (t.size, t.size)
+                    if isinstance(t, (transforms.Resize, ResizeKeepAspect)):
+                        _s = getattr(t, "size", face_input_size)
+                        face_input_size = _s if isinstance(_s, (tuple, list)) else (_s, _s)
                         break
-            # Resize
-            face_rgb = F.resize(face_rgb_img, face_input_size)
-            global_rgb = F.resize(global_rgb_img, face_input_size)
+            # Resize（F07: pad 模式 = 等比缩放 + 填充；stretch 模式 = 旧的非等比拉伸）
+            if self.resize_mode == "pad":
+                face_rgb = _resize_keep_aspect(face_rgb_img, face_input_size)
+                global_rgb = _resize_keep_aspect(global_rgb_img, face_input_size)
+            else:
+                face_rgb = F.resize(face_rgb_img, face_input_size)
+                global_rgb = F.resize(global_rgb_img, face_input_size)
             # 随机水平翻转（共同）
             # F15: 翻转概率从 transform 推断（没有 RandomHorizontalFlip ⇒ 不翻转），
             #      旧实现无条件 p=0.5，导致 AUGMENTATION.horizontal_flip 实际无效。
@@ -1198,11 +1242,15 @@ def get_data_transforms(config: Dict, split: str = 'train') -> transforms.Compos
     # 从配置中获取必要的参数
     face_input_size = tuple(config.get('FACE_INPUT_SIZE', (224, 224)))
     augmentation = config.get('AUGMENTATION', {})
-    
+    # F07: "pad"（默认，等比缩放+填充，不改变长宽比）| "stretch"（旧行为，强制拉伸）
+    _resize_mode = str(config.get("IMAGE_RESIZE_MODE", "pad")).lower().strip()
+    _resize_op = (ResizeKeepAspect(face_input_size) if _resize_mode == "pad"
+                  else transforms.Resize(face_input_size))
+
     if split == 'train':
         # 训练集增强
         transform_list = [
-            transforms.Resize(face_input_size),
+            _resize_op,
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomRotation(degrees=augmentation.get('rotation_degree', 10)),
             transforms.ColorJitter(
@@ -1222,7 +1270,7 @@ def get_data_transforms(config: Dict, split: str = 'train') -> transforms.Compos
     else:
         # 验证/测试集：仅基本预处理
         transform_list = [
-            transforms.Resize(face_input_size),
+            _resize_op,
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.485, 0.456, 0.406],
                                std=[0.229, 0.224, 0.225])
@@ -1318,6 +1366,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
         nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
+        image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
     )
     
     val_dataset = FacialPreferenceDataset(
@@ -1345,6 +1394,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
         nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
+        image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
     )
     
     test_dataset = FacialPreferenceDataset(
@@ -1372,6 +1422,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
         nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
+        image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
     )
     
     # 创建数据加载器
