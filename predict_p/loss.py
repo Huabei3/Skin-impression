@@ -32,6 +32,8 @@ class ScoreOnlyLoss(nn.Module):
 
         self.bce_logits = nn.BCEWithLogitsLoss(reduction="none")
         self.smooth_l1 = nn.SmoothL1Loss(reduction="mean")
+        # F01: 逐元素版本，供 masked 分支做 (loss * mask).sum() / mask.sum()
+        self.smooth_l1_none = nn.SmoothL1Loss(reduction="none")
 
     @staticmethod
     def _maybe_normalize_target_score(target_score: torch.Tensor) -> torch.Tensor:
@@ -62,8 +64,15 @@ class ScoreOnlyLoss(nn.Module):
         self,
         pred_score_logits: torch.Tensor,
         target_score: torch.Tensor,
+        mask: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, float, float]:
-        """计算单个 head 的 loss。返回 (total, score_loss_val, pearson_loss_val)。"""
+        """计算单个 head 的 loss。返回 (total, score_loss_val, pearson_loss_val)。
+
+        F01: mask 非空时按「有效样本归一」计算——
+        `(per_element_loss * mask).sum() / mask.sum()`，
+        被掩掉的样本对 loss 与梯度均为 0 贡献（旧实现是 `mean_all * (valid/B)`，
+        假 0 目标仍进梯度）。
+        """
         target_score = self._maybe_normalize_target_score(target_score)
         target_for_corr = target_score
         target_score = self._apply_label_smoothing(target_score)
@@ -75,17 +84,33 @@ class ScoreOnlyLoss(nn.Module):
             w = torch.ones_like(target_score)
 
         bce_vec = self.bce_logits(pred_score_logits, target_score)
-        bce = (bce_vec * w).mean()
-
         pred_prob = torch.sigmoid(pred_score_logits)
-        reg = self.smooth_l1(pred_prob, target_score)
+
+        if mask is not None:
+            m = mask.to(dtype=bce_vec.dtype, device=bce_vec.device).view(-1, 1)
+            m = m.expand_as(bce_vec)
+            denom = m.sum().clamp_min(1.0)
+            bce = (bce_vec * w * m).sum() / denom
+            reg = (self.smooth_l1_none(pred_prob, target_score) * m).sum() / denom
+        else:
+            bce = (bce_vec * w).mean()
+            reg = self.smooth_l1(pred_prob, target_score)
+
         score_loss = 0.5 * bce + 0.5 * reg
 
         pearson_loss_val = 0.0
         if self.pearson_weight > 0.0 and pred_prob.numel() > 1:
-            corr = self._pearson_corr(pred_prob, target_for_corr)
-            if torch.isfinite(corr):
-                pearson_loss_val = float((1.0 - corr).item())
+            p_sel, t_sel = pred_prob, target_for_corr
+            if mask is not None:
+                sel = mask.to(device=pred_prob.device).view(-1, 1).expand_as(pred_prob) > 0.5
+                if int(sel.sum()) < 2:
+                    p_sel = None
+                else:
+                    p_sel, t_sel = pred_prob[sel], target_for_corr[sel]
+            if p_sel is not None:
+                corr = self._pearson_corr(p_sel, t_sel)
+                if torch.isfinite(corr):
+                    pearson_loss_val = float((1.0 - corr).item())
 
         total = score_loss + self.pearson_weight * pearson_loss_val
         return total, float(score_loss.item()), pearson_loss_val
@@ -121,16 +146,14 @@ class ScoreOnlyLoss(nn.Module):
             pearson_sum = 0.0
             valid_heads = 0
             for i in range(num_heads):
+                head_mask = mask[:, i] if use_mask else None     # (B,)
+                if head_mask is not None and float(head_mask.sum()) == 0.0:
+                    continue                     # 该 head 全缺失，不参与（避免 0/0）
                 head_loss, s_val, p_val = self._single_head_loss(
                     pred_score_logits[:, i:i+1],
                     target_score[:, i:i+1],
+                    head_mask,                        # F01: 掩码在 loss 内部生效
                 )
-                if use_mask:
-                    head_mask = mask[:, i]          # (B,)
-                    valid_count = head_mask.sum()
-                    if valid_count == 0:
-                        continue                     # 该 head 全 NaN，跳过
-                    head_loss = head_loss * (valid_count / head_mask.shape[0])
                 total = total + head_loss
                 score_sum += s_val
                 pearson_sum += p_val
@@ -142,8 +165,9 @@ class ScoreOnlyLoss(nn.Module):
                 "pearson": pearson_sum / max(valid_heads, 1),
             }
 
-        # --- 单头（原始逻辑） ---
-        total, s_val, p_val = self._single_head_loss(pred_score_logits, target_score)
+        # --- 单头（原始逻辑；若给了形状匹配的 mask 则同样按有效样本归一） ---
+        single_mask = mask if (use_mask and tuple(mask.shape) == tuple(target_score.shape)) else None
+        total, s_val, p_val = self._single_head_loss(pred_score_logits, target_score, single_mask)
         return total, {
             "total": float(total.item()),
             "score": s_val,
