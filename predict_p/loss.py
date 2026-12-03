@@ -26,6 +26,8 @@ class ScoreOnlyLoss(nn.Module):
         self.pearson_weight = float(loss_cfg.get("pearson_weight", 0.0))
         # F24: Pearson 项至少需要这么多个有效样本才参与，避免小 batch/低覆盖 head 的 r 爆炸
         self.pearson_min_samples = int(loss_cfg.get("pearson_min_samples", 8))
+        # F11: "auto" = 旧启发式；给数字则按该标度固定换算（例：GT 为 0–10 时设 10）
+        self.label_scale = loss_cfg.get("label_scale", "auto")
 
         ew_cfg = loss_cfg.get("extreme_weighting", {}) or {}
         self.ew_enabled = bool(ew_cfg.get("enabled", True))
@@ -40,8 +42,15 @@ class ScoreOnlyLoss(nn.Module):
         # F01: 逐元素版本，供 masked 分支做 (loss * mask).sum() / mask.sum()
         self.smooth_l1_none = nn.SmoothL1Loss(reduction="none")
 
-    @staticmethod
-    def _maybe_normalize_target_score(target_score: torch.Tensor) -> torch.Tensor:
+    def _maybe_normalize_target_score(self, target_score: torch.Tensor) -> torch.Tensor:
+        """F11: 标度由 config 显式声明；只有 "auto" 才沿用"本 batch 本列 max>1.5 就 ÷10"的旧启发式。
+
+        旧启发式的问题：同一列在不同 batch 上可能得出不同结论（取决于该 batch 恰好有没有极值），
+        导致同一 epoch 内混用两种标度。
+        """
+        if self.label_scale != "auto":
+            scale = float(self.label_scale)
+            return target_score if scale == 1.0 else target_score / scale
         if target_score.max() > 1.5:
             return target_score / 10.0
         return target_score

@@ -134,6 +134,9 @@ class Config:
         "pearson_weight": 3,
         # F24: Pearson 项参与所需的最小有效样本数（低于此值跳过该项，避免小 batch/低覆盖 head 的 r 爆炸）
         "pearson_min_samples": 8,
+        # F11: GT 标度。"auto" = 旧启发式（本列 max>1.5 时 ÷10）；给 10 表示 GT 是 0–10 分制。
+        #      云端实测 10 个 toMax_gt_*.xlsx 均为 0–1，故保持 "auto" 行为不变。
+        "label_scale": "auto",
     }
 
     # ==================== Device/Logging ====================
