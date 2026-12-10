@@ -145,7 +145,11 @@ class ScoreOnlyLoss(nn.Module):
         Returns:
             total_loss, loss_dict
         """
-        use_mask = mask is not None and mask.any()
+        # F29: 只看 mask 是否存在，不再用 mask.any() 做 batch 级判断。
+        # 旧写法 `mask is not None and mask.any()` 在"整批全缺失"时会静默退回无掩码路径，
+        # 让 target 里的 0.0 占位当成真标签进梯度。论文要求的是逐头判断，
+        # 某头整批缺失就跳过该头（见下面的 continue），而不是整批降级。
+        use_mask = mask is not None
         # --- 多头：逐 head 计算取平均 ---
         if pred_score_logits.dim() == 2 and pred_score_logits.shape[1] > 1:
             num_heads = pred_score_logits.shape[1]
@@ -169,7 +173,7 @@ class ScoreOnlyLoss(nn.Module):
             for i in range(num_heads):
                 head_mask = mask[:, i] if use_mask else None     # (B,)
                 if head_mask is not None and float(head_mask.sum()) == 0.0:
-                    continue                     # 该 head 全缺失，不参与（避免 0/0）
+                    continue                     # 该 head 全缺失，跳过（避免 0/0）
                 head_loss, s_val, p_val = self._single_head_loss(
                     pred_score_logits[:, i:i+1],
                     target_score[:, i:i+1],
@@ -179,11 +183,16 @@ class ScoreOnlyLoss(nn.Module):
                 score_sum += s_val
                 pearson_sum += p_val
                 valid_heads += 1
-            total = total / max(valid_heads, 1)
+            if valid_heads == 0:
+                # F29: 整批所有 head 都缺失时，必须返回一个"挂在计算图上但梯度为 0"的
+                # 标量，否则 backward() 会因 loss 无 grad_fn 而报错。
+                zero = pred_score_logits.sum() * 0.0
+                return zero, {"total": 0.0, "score": 0.0, "pearson": 0.0}
+            total = total / float(valid_heads)
             return total, {
-                "total": float(total.item()),
-                "score": score_sum / max(valid_heads, 1),
-                "pearson": pearson_sum / max(valid_heads, 1),
+                "total": float(total.detach().item()),
+                "score": score_sum / float(valid_heads),
+                "pearson": pearson_sum / float(valid_heads),
             }
 
         # --- 单头（原始逻辑；若给了形状匹配的 mask 则同样按有效样本归一） ---
