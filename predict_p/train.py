@@ -287,11 +287,10 @@ def main() -> None:
         "--nan-handling",
         type=str,
         default="loss_mask",
-        choices=["loss_mask", "fallback_0.5", "skip_sample"],
-        help="缺失属性 GT 的处理方式（F09：此前该参数是死参数，dataset 恒按 loss_mask 执行）。 "
-             "loss_mask (默认): target 填 0.0 + mask 0，只按有效样本归一 —— 等价于历史行为。 "
-             "fallback_0.5: target 填 0.5 + mask 1（会把 0.5 当真实标签学习）。 "
-             "skip_sample: 任一属性缺失即丢弃该样本（样本数会明显减少）。",
+        choices=["loss_mask"],
+        help="缺失属性 GT 的处理方式（audit F28：只剩 loss_mask）。 "
+             "target 填 0.0 + mask 0，该位置对 loss 与梯度贡献为 0，样本本身保留。 "
+             "旧选项 fallback_0.5 / skip_sample 已删除，因为论文 §5.2.1 只定义了逐头掩码。",
     )
     parser.add_argument(
         "--batch-size",

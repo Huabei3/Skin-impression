@@ -120,13 +120,15 @@ class FacialPreferenceDataset(Dataset):
         self.seed = seed
         self.split_strategy = split_strategy
         self.strict_split = bool(strict_split)     # F03: True 时拒绝样本级划分
-        # F09: 缺失属性 GT 的处理方式（此前是死参数，实际恒为 loss_mask 行为）
-        #   "loss_mask"    : target 填 0.0 + mask 0（默认，等价于历史行为）
-        #   "fallback_0.5" : target 填 0.5 + mask 1（会真的把 0.5 当标签学习）
-        #   "skip_sample"  : 任一属性缺失就丢弃该样本
+        # F28: 只保留论文 §5.2.1 定义的 loss_mask 语义。
+        # skip_sample（丢整条样本）与 fallback_0.5（把 0.5 当标签）已删除。
+        # 参数保留是为了兼容旧调用方传值，但只有 loss_mask 被接受。
         self.nan_handling = str(nan_handling or "loss_mask").strip().lower()
-        if self.nan_handling not in {"loss_mask", "fallback_0.5", "skip_sample"}:
-            raise ValueError(f"未知 nan_handling: {self.nan_handling}")
+        if self.nan_handling != "loss_mask":
+            raise ValueError(
+                f"nan_handling={self.nan_handling!r} 已被移除（audit F28）。"
+                "论文只定义逐头逐样本掩码，因此仅支持 'loss_mask'。"
+            )
         # F07: "pad" 等比缩放+填充（默认）| "stretch" 旧的非等比拉伸
         self.resize_mode = str(image_resize_mode or "pad").strip().lower()
         if self.resize_mode not in {"pad", "stretch"}:
@@ -403,7 +405,7 @@ class FacialPreferenceDataset(Dataset):
                 logger.warning(f"[data_check] export failed: {_e}")
 
         logger.info(f"Total loaded samples: {len(data_items)}"
-                    + (f"（nan_handling=skip_sample 丢弃 {n_skipped_attr} 条属性不全的样本）"
+                    + (f"（F28: 丢弃 {n_skipped_attr} 条，loss_mask 下应为 0）"
                        if n_skipped_attr else ""))
         return data_items
 
@@ -458,23 +460,23 @@ class FacialPreferenceDataset(Dataset):
         return sorted(set(parts)) if parts else None
 
     def _build_attr_targets(self, original_name: str):
-        """F09: 按 self.nan_handling 生成 (scores, mask, skip)。
+        """按论文 §5.2.1 的 loss_mask 语义生成 (scores, mask, skip)。
 
-        旧实现无论传什么 --nan-handling，都走 loss_mask 分支
-        （`attribute_scores` 里 `else 0.0`、mask `else 0.0`），参数是死的。
+        论文只定义了一种方式：逐头逐样本二值掩码，缺失处 target 填 0.0、mask 填 0.0，
+        该位置对 loss 与梯度贡献为 0；样本本身永远保留。
+
+        F28：删除 nan_handling 的 skip_sample / fallback_0.5 两个分支。
+        理由：skip_sample 会丢掉任一属性缺失的整条样本（本数据集 CA/SA/AF 缺 02/04，
+        丢样本率 76%）；fallback_0.5 会把 0.5 当真实标签学习。两者都与论文不符。
+        返回值第三位 skip 恒为 False，保留是为了不改动调用方的解包。
         """
         name = str(original_name).strip()
         per_name = self._attr_score.get(name, {})
         raw = [per_name.get(a, float("nan")) for a in self._attr_names]
         have = [bool(np.isfinite(v)) for v in raw]
-
-        if self.nan_handling == "skip_sample" and not all(have):
-            return None, None, True
-        if self.nan_handling == "fallback_0.5":
-            return (tuple(float(v) if ok else 0.5 for v, ok in zip(raw, have)),
-                    tuple(1.0 for _ in raw), False)
         return (tuple(float(v) if ok else 0.0 for v, ok in zip(raw, have)),
-                tuple(1.0 if ok else 0.0 for ok in have), False)
+                tuple(1.0 if ok else 0.0 for ok in have),
+                False)
 
     def _guard_attribute_gt(self, attribute_gt_dir) -> None:
         """F08: 多属性头却没有任何属性 GT 时直接中止。
