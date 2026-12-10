@@ -46,6 +46,14 @@ class Trainer:
         # 多 head 标记
         self._multi_head = bool(self.config.get("MULTI_HEAD", False)) and self.model.is_multi_head
         self._attribute_names = list(self.model.attribute_names) if self._multi_head else []
+        # F30: 从 dataset 取「本 split 内每个 head 的有效样本数」，用于标记死 head
+        self.head_coverage = dict(getattr(self.train_loader.dataset, "head_coverage", {}) or {})
+        self.untrained_heads = list(getattr(self.train_loader.dataset, "untrained_heads", []) or [])
+        if self.untrained_heads:
+            logger.warning(
+                "[dead-head] 本 race 的 train split 里这些 head 无有效标签，不会被训练："
+                f"{self.untrained_heads}（test 指标应记为 N/A）"
+            )
         # Statistical Stream
         self._stat_enabled = bool(self.config.get("ABLATION_STAT_STREAM", False))
         # A9: Lab center regression
@@ -517,8 +525,12 @@ class Trainer:
         torch.save(ckpt, ckpt_path)
 
         metrics_path = Path(self.config["RESULT_DIR"]) / "best_metrics.json"
+        # F30: 把死 head 一并落盘，避免下游把随机权重的指标当成模型能力
+        payload = dict(metrics)
+        payload["untrained_heads"] = list(getattr(self, "untrained_heads", []))
+        payload["head_coverage"] = dict(getattr(self, "head_coverage", {}))
         with open(metrics_path, "w", encoding="utf-8") as f:
-            json.dump(metrics, f, indent=2, ensure_ascii=False)
+            json.dump(payload, f, indent=2, ensure_ascii=False)
 
     def _save_checkpoint(self, epoch: int, metrics: Dict[str, float]) -> None:
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / f"checkpoint_epoch_{epoch+1}.pth"

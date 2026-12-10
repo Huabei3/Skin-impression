@@ -217,8 +217,45 @@ class FacialPreferenceDataset(Dataset):
 
         # 数据集划分
         self._split_dataset_by_items()
-        
+
+        # F30: 统计本 split 内每个 head 的有效标注数，识别"永远不会被训练"的 head
+        self._compute_head_coverage()
+
         logger.info(f"Loaded {len(self.data_items)} samples for {split} split")
+        if self.untrained_heads:
+            logger.warning(
+                f"[dead-head] split={split} 以下 head 在本 split 内没有任何有效标签，"
+                f"不会获得梯度、指标应记为 N/A: {self.untrained_heads}"
+            )
+
+    def _compute_head_coverage(self) -> None:
+        """F30: 统计每个 attribute head 在当前 split 内的有效样本数。
+
+        为什么需要：CA/SA/AF 从设计上就不采集 02Attractiveness / 04Cooperative，
+        03Feminine 只在女性模特上有；这些 head 永远拿不到梯度，权重停在随机初始化，
+        但 test() 仍会算出相关系数并当成模型能力汇报。
+        这里把覆盖数记下来，供 trainer 与 test_only 把无效 head 标成 N/A。
+        """
+        names = list(getattr(self, "_attr_names", []) or [])
+        self.head_coverage: Dict[str, int] = {a: 0 for a in names}
+        if not names:
+            self.untrained_heads: List[str] = []
+            return
+
+        for item in self.data_items:
+            mask = item.get("attribute_mask")
+            if mask is None:
+                continue
+            try:
+                vals = np.asarray(mask).ravel()
+            except Exception:  # noqa: BLE001
+                continue
+            for i, a in enumerate(names):
+                if i < vals.size and float(vals[i]) > 0.5:
+                    self.head_coverage[a] = self.head_coverage.get(a, 0) + 1
+
+        self.untrained_heads = [a for a in names if self.head_coverage.get(a, 0) == 0]
+        self.n_samples_this_split = len(self.data_items)
     
     def _export_data_check(self, data_items: List[Dict]) -> None:
         """把本次加载的全部样本导出成 data_check.xlsx（每个属性一个 sheet）。

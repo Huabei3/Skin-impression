@@ -976,8 +976,15 @@ def main():
         print(f"  {k}: {v:.4f}" if isinstance(v, float) else f"  {k}: {v}")
 
     if bool(args.multi_head):
+        dead = set(getattr(trainer, "untrained_heads", []) or [])
         print("\n  Per-attribute Pearson r:")
+        if dead:
+            print(f"    [dead-head] 这些 head 在 train 中无有效标签，权重为随机初始化，指标记 N/A: {sorted(dead)}")
         for col_idx, attr in enumerate(ALL_ATTRIBUTES):
+            if attr in dead:
+                # F30: 该 head 从未获得梯度，其输出与标签无关，不得当成模型能力汇报
+                print(f"    {attr}: pearson_r=N/A (untrained)")
+                continue
             pc = ps[:, col_idx]
             tc = np.full(len(metadata), np.nan)
             if per_attr_gt:
