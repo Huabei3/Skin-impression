@@ -113,6 +113,58 @@ def _apply_race_overrides(config: dict, race: str) -> None:
     config["SPLIT_EXPORT_PATH"] = str(output_dir / "split_result.xlsx")
 
 
+def _apply_loso_overrides(config: dict, race: str, fold_model: str, holdout_scene: str = None) -> None:
+    """身份隔离的 leave-one-model-out 覆盖。
+
+    fold_model 形如 "f05" / "m09"（不带 i/r 后缀）：
+      - 该模特成为唯一 test 身份（全部 35 个场景）；
+      - 该模特的 1 个场景（{tag}r{rs02}）成为 val —— 留出身份，绝不来自 train 身份；
+      - 同 race 内其余所有身份作为 train（无身份泄漏）。
+    """
+    import re as _re
+
+    m = _re.match(r"^([fm])(\d{2})$", str(fold_model).strip().lower())
+    if not m:
+        raise ValueError(f"--fold-model 需形如 f05 / m09，收到: {fold_model}")
+    gender, num = m.group(1), m.group(2)
+    tag = f"{gender}{num}"          # f05
+    rc = _RACE_CONFIG[race]
+    if num not in rc["model_ids"]:
+        raise ValueError(f"fold-model {tag} 不属于 race {race}（该 race 编号为 {rc['model_ids']}）")
+
+    i_scenes = ["h3k", "h4k", "h5k", "h6k", "h7k", "h8k", "hd65",
+                "l3k", "l4k", "l5k", "l6k", "l7k", "l8k", "ld65",
+                "m3k", "m4k", "m5k", "m6k", "m7k", "m8k", "md65"]
+    r_scenes = [f"rs{s:02d}" for s in range(1, 15)]
+
+    test_prefixes = [f"{tag}i{s}" for s in i_scenes] + [f"{tag}r{s}" for s in r_scenes]
+
+    hs = (holdout_scene or "rs02").strip()
+    # original_name = "<prefix>_<NN>"，prefix 已含 i/r，例如 m08rrs02。
+    # dataset 的 manual_prefix 规则是 test 优先，所以留出场景必须从 TEST_PREFIXES 移除，
+    # 否则该场景被 test 吞掉、val 变空集（2026-12-10 实测）。
+    valid_prefixes = [f"{tag}r{hs}"]
+    test_prefixes = [p for p in test_prefixes if p not in valid_prefixes]
+
+    config["SPLIT_STRATEGY"] = "manual_prefix"
+    config["TEST_PREFIXES"] = test_prefixes
+    config["VALID_PREFIXES"] = valid_prefixes
+    config["TRAIN_IDS"] = rc["model_ids"]
+    config["TEST_IDS"] = rc["model_ids"]
+
+    model_name = f"predict_p_{race}_{tag}"
+    config["MODEL_NAME"] = model_name
+    output_root = Path(str(config["OUTPUT_ROOT"]))
+    output_dir = output_root / model_name
+    config["OUTPUT_DIR"] = str(output_dir)
+    config["CHECKPOINT_DIR"] = str(output_dir / "checkpoints")
+    config["LOG_DIR"] = str(output_dir / "logs")
+    config["RESULT_DIR"] = str(output_dir / "results")
+    config["SPLIT_EXPORT_PATH"] = str(output_dir / "split_result.xlsx")
+    config["SPLIT_MODE"] = f"loso:{tag}"
+    config["LOSO_FOLD_MODEL"] = tag
+
+
 def main() -> None:
     _ensure_repo_on_path()
 
@@ -173,6 +225,25 @@ def main() -> None:
         choices=["CA", "AS", "SA", "AF"],
         default=None,
         help="Train on a specific race subset (CA/AS/SA/AF). Overrides split strategy to manual_prefix.",
+    )
+    parser.add_argument(
+        "--split-mode",
+        choices=["legacy", "loso"],
+        default="legacy",
+        help="legacy = 原划分（test=mXX 全场景, val=fXX 两场景）；"
+             "loso = 身份隔离 leave-one-model-out（需配合 --fold-model）",
+    )
+    parser.add_argument(
+        "--fold-model",
+        type=str,
+        default=None,
+        help="--split-mode loso 时指定留出的模特，形如 f05 / m09（不带 i/r）",
+    )
+    parser.add_argument(
+        "--holdout-scene",
+        type=str,
+        default="rs02",
+        help="--split-mode loso 时，留出模特的哪个场景作 val（默认 rs02）",
     )
     parser.add_argument(
         "--data-root",
@@ -450,6 +521,11 @@ def main() -> None:
     # ========== 人种分组训练覆盖 ==========
     if args.race is not None:
         _apply_race_overrides(config, args.race)
+        if args.split_mode == "loso":
+            if not args.fold_model:
+                raise SystemExit("--split-mode loso 需要同时给 --fold-model（如 f05 / m09）")
+            _apply_loso_overrides(config, args.race, args.fold_model, args.holdout_scene)
+            print(f"[loso] race={args.race} holdout={args.fold_model} val_scene={args.holdout_scene}")
     # =====================================
 
     # ========== multi-head-loss-mask 组合参数 ==========

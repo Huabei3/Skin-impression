@@ -34,7 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from predict_p.config import Config
 from predict_p.trainer import Trainer
-from predict_p.train import _apply_model_variant_overrides, _apply_race_overrides
+from predict_p.train import (_apply_model_variant_overrides, _apply_race_overrides,
+                             _apply_loso_overrides)
 from predict_p.metrics import evaluate_scores
 
 logger = logging.getLogger(__name__)
@@ -789,6 +790,9 @@ def main():
     parser.add_argument("--freeze-backbone", action="store_true", default=False)
     parser.add_argument("--no-pretrained", action="store_true")
     parser.add_argument("--race", choices=["CA", "AS", "SA", "AF"], default=None)
+    parser.add_argument("--split-mode", choices=["legacy", "loso"], default="legacy")
+    parser.add_argument("--fold-model", type=str, default=None)
+    parser.add_argument("--holdout-scene", type=str, default="rs02")
     parser.add_argument("--split", choices=["train", "val", "test"], default="test")
     parser.add_argument("--data-root", type=str, default=None)
     parser.add_argument("--gt-excel", type=str, default=None)
@@ -914,6 +918,11 @@ def main():
     _apply_model_variant_overrides(config)
     if args.race:
         _apply_race_overrides(config, args.race)
+        if args.split_mode == "loso":
+            if not args.fold_model:
+                raise SystemExit("--split-mode loso 需要同时给 --fold-model（如 f05 / m09）")
+            _apply_loso_overrides(config, args.race, args.fold_model, args.holdout_scene)
+            logger.info(f"[loso] race={args.race} holdout={args.fold_model} val_scene={args.holdout_scene}")
 
     # Auto-detect checkpoint fusion type (e.g. ablation_concat has concat_mlp keys → needs ABLATION_FUSION_TYPE=concat)
     if args.ablation_fusion_type is None and args.resume:
