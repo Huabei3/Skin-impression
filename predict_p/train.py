@@ -117,10 +117,9 @@ def _apply_loso_overrides(config: dict, race: str, fold_model: str, holdout_scen
     """身份隔离的 leave-one-model-out 覆盖（audit F07）。
 
     fold_model 形如 "f05" / "m09"（不带 i/r 后缀）：
-      - 该模特成为唯一 test 身份（全部场景）；
-      - 该模特的 1 个场景 prefix（{fold_model}rrs02 或 --holdout-scene 指定）成为 val；
-      - 其余所有身份（同 race 内）作为 train。
-    同一模特的图像绝不跨越 train/val/test。
+      - 该模特成为唯一 test 身份（全部 35 个场景）；
+      - 该模特的 1 个场景（{tag}r{rs02}）成为 val —— 留出身份，绝不来自 train 身份；
+      - 同 race 内其余所有身份作为 train（无身份泄漏）。
     """
     import re as _re
 
@@ -141,7 +140,11 @@ def _apply_loso_overrides(config: dict, race: str, fold_model: str, holdout_scen
     test_prefixes = [f"{tag}i{s}" for s in i_scenes] + [f"{tag}r{s}" for s in r_scenes]
 
     hs = (holdout_scene or "rs02").strip()
+    # 注意：original_name = "<prefix>_<NN>"，其中 prefix 已含 i/r，例如 m08rrs02。
+    # dataset 的 manual_prefix 规则是“test 优先”，所以 val 场景必须从 TEST_PREFIXES 中移除，
+    # 否则该场景会被 test 吞掉、val 变成空集（2026-12-10 实测踩到）。
     valid_prefixes = [f"{tag}r{hs}"]
+    test_prefixes = [p for p in test_prefixes if p not in valid_prefixes]
 
     config["SPLIT_STRATEGY"] = "manual_prefix"
     config["TEST_PREFIXES"] = test_prefixes
