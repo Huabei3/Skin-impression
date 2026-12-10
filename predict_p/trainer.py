@@ -83,6 +83,8 @@ class Trainer:
         self.best_val_r = -float("inf")
         self.patience_counter = 0
         self.start_epoch = 0
+        # F31: 统计被跳过的非有限 loss batch 数（跳过发生在 backward 之前）
+        self.nonfinite_batches = 0
 
         # --- resume ---
         if self.resume_path is not None:
@@ -315,6 +317,13 @@ class Trainer:
             if self.scaler:
                 with autocast():
                     loss, loss_dict = self._compute_loss(pred_logits, target_score, attr_mask, pred_centers, target_center, center_mask)
+                # F31: 必须在 backward 之前判断。旧顺序是先 backward 再 continue，
+                # NaN/Inf 梯度已经写进参数，continue 只是跳过了记账。
+                if not torch.isfinite(loss):
+                    self.nonfinite_batches += 1
+                    logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
+                    self.optimizer.zero_grad(set_to_none=True)
+                    continue
                 self.scaler.scale(loss).backward()
                 self.scaler.unscale_(self.optimizer)
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), float(self.config["TRAINING"].get("gradient_clip", 1.0)))
@@ -322,12 +331,15 @@ class Trainer:
                 self.scaler.update()
             else:
                 loss, loss_dict = self._compute_loss(pred_logits, target_score, attr_mask, pred_centers, target_center, center_mask)
+                # F31: 同上，先判再 backward
+                if not torch.isfinite(loss):
+                    self.nonfinite_batches += 1
+                    logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
+                    self.optimizer.zero_grad(set_to_none=True)
+                    continue
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), float(self.config["TRAINING"].get("gradient_clip", 1.0)))
                 self.optimizer.step()
-
-            if not torch.isfinite(loss):
-                continue
 
             total_loss += float(loss.item())
             score_loss_sum += float(loss_dict.get("score", 0.0))
