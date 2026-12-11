@@ -574,8 +574,13 @@ def export_to_xlsx(
     result: Dict,
     per_attr_gt: Optional[Dict[str, Dict[str, float]]] = None,
     per_attr_lab: Optional[Dict[str, Dict[str, tuple]]] = None,
+    untrained_heads: Optional[List[str]] = None,
 ) -> None:
-    """导出 xlsx，multi-head 时每属性独立 sheet。"""
+    """导出 xlsx，multi-head 时每属性独立 sheet。
+
+    F34: untrained_heads（F30 识别出的、从未获得梯度的 head）的 Overall 指标
+    不写随机权重算出来的数字，统一写 "N/A (untrained)"。
+    """
     import openpyxl as xl
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
@@ -705,9 +710,16 @@ def export_to_xlsx(
                 tgt_col[i] = per_attr_gt.get(name, {}).get(attr, np.nan)
 
         # Compute metrics
-        metrics = compute_metrics_for_column(pred_col, tgt_col)
+        _dead = set(untrained_heads or [])
+        if attr in _dead:
+            # F34: 该 head 权重停在随机初始化，指标无意义
+            metrics = {"pearson_r": "N/A", "rmse": "N/A", "mae": "N/A",
+                       "srcc": "N/A", "note": "N/A (untrained head, no gradient in train)"}
+            per_group = []
+        else:
+            metrics = compute_metrics_for_column(pred_col, tgt_col)
+            per_group = compute_per_group_pearson(pred_col, tgt_col, metadata)
         write_overall_sheet(wb.create_sheet(f"Overall{suffix}"), metrics)
-        per_group = compute_per_group_pearson(pred_col, tgt_col, metadata)
         write_pergroup_sheet(wb.create_sheet(f"PerGroup{suffix}"), per_group)
 
         # ---- Lab 三件套：pred / ori / target（RawData 与 DeltaE 共用，先算）----
@@ -999,7 +1011,8 @@ def main():
     # 导出 xlsx
     exp_dir = Path(trainer.config["OUTPUT_DIR"])
     output_xlsx = exp_dir / "results" / f"test_results.xlsx"
-    export_to_xlsx(str(output_xlsx), args, result, per_attr_gt, per_attr_lab)
+    export_to_xlsx(str(output_xlsx), args, result, per_attr_gt, per_attr_lab,
+                   untrained_heads=list(getattr(trainer, "untrained_heads", []) or []))
 
     if bool(getattr(args, "if_render", False)):
         config["MASK_ROOT"] = str(getattr(args, "mask_root", "/root/autodl-tmp/mask"))
