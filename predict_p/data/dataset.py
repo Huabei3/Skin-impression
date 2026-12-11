@@ -54,6 +54,19 @@ class ResizeKeepAspect:
         return f"ResizeKeepAspect(size={self.size})"
 
 
+def config_mask_root_default() -> str:
+    """F37: 场景级皮肤 mask 的默认根目录。
+
+    优先级：环境变量 MASK_ROOT > 云端约定路径 /root/autodl-tmp/mask。
+    该目录下每个 scene_person 一个子目录，内含 {scene}.JPG（rs01 / h3k ...）。
+    本地没有该目录时，mask 列会退化为空，不影响训练。
+    """
+    env = os.environ.get("MASK_ROOT")
+    if env:
+        return env
+    return "/root/autodl-tmp/mask"
+
+
 def _infer_hflip_p(transform) -> float:
     """F15: 从 transform 里读出水平翻转概率；没有 RandomHorizontalFlip ⇒ 0.0。
 
@@ -94,7 +107,8 @@ class FacialPreferenceDataset(Dataset):
                  attribute_names: Optional[List[str]] = None,
                  strict_split: bool = False,
                  nan_handling: str = "loss_mask",
-                 image_resize_mode: str = "pad"):
+                 image_resize_mode: str = "pad",
+                 mask_root: Optional[str] = None):
         """
         初始化数据集
         
@@ -133,6 +147,8 @@ class FacialPreferenceDataset(Dataset):
         self.resize_mode = str(image_resize_mode or "pad").strip().lower()
         if self.resize_mode not in {"pad", "stretch"}:
             raise ValueError(f"未知 image_resize_mode: {self.resize_mode}")
+        # F37: 场景级皮肤 mask 根目录（{mask_root}/{scene_person}/{scene}.JPG）
+        self._mask_root = Path(mask_root or config_mask_root_default())
         self.load_uv = bool(load_uv)
         self.uv_is_hist = bool(uv_is_hist)
         self.uv_log_ratio = bool(uv_log_ratio)
@@ -287,12 +303,33 @@ class FacialPreferenceDataset(Dataset):
                 gp = Path(it.get("global_rgb_path") or "")
                 fp = Path(it.get("face_rgb_path") or "")
                 stem = str(it.get("original_name", "")).strip()
+                scene_person = str(it.get("scene_person", "")).strip()
+                # F37（2026-12-11）：mask 是「场景级」而不是「逐图」。
+                # 实际位置：{mask_root}/{scene_person}/{scene}.JPG，其中 original_name = {scene}_{点号}
+                # 旧实现只在 rendered_2max 里找 {name}-mask.png，导致该列整列 NaN。
                 mask_p = ""
-                for cand in (gp.parent / f"{stem}-mask.png", gp.parent / f"{stem}_mask.png",
-                             fp.parent / f"{stem}-mask.png"):
-                    if cand.name and cand.is_file():
-                        mask_p = str(cand)
+                # 场景名要从 original_name 里剥掉「模特编号 + i/r」前缀：
+                #   m08rrs03_22 → rs03     f07il3k_22 → l3k
+                # 磁盘文件名是 H3K.JPG / rs02.JPG（大写），所以还要做大小写回退。
+                _scene = stem.rsplit("_", 1)[0] if "_" in stem else stem
+                _scene = re.sub(r"^[fm]\d{2}[ir]", "", _scene) or _scene
+                for _stem_cand in {_scene, _scene.upper(), _scene.lower()}:
+                    for _ext in (".JPG", ".jpg", ".png", ".PNG"):
+                        for _cand in (self._mask_root / scene_person / f"{_stem_cand}{_ext}",
+                                      gp.parent / f"{_stem_cand}{_ext}"):
+                            if _cand.is_file():
+                                mask_p = str(_cand)
+                                break
+                        if mask_p:
+                            break
+                    if mask_p:
                         break
+                if not mask_p:
+                    for cand in (gp.parent / f"{stem}-mask.png", gp.parent / f"{stem}_mask.png",
+                                 fp.parent / f"{stem}-mask.png"):
+                        if cand.name and cand.is_file():
+                            mask_p = str(cand)
+                            break
                 lp = it.get("lab_point") or (np.nan, np.nan, np.nan)
                 pc = it.get("preference_center") or (np.nan, np.nan)
                 sc = it.get("attribute_scores") or ()
@@ -1412,6 +1449,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
         nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
         image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
+        mask_root=config.get("MASK_ROOT"),                            # F37
     )
     
     val_dataset = FacialPreferenceDataset(
@@ -1440,6 +1478,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
         nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
         image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
+        mask_root=config.get("MASK_ROOT"),                            # F37
     )
     
     test_dataset = FacialPreferenceDataset(
@@ -1468,6 +1507,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
         nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
         image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
+        mask_root=config.get("MASK_ROOT"),                            # F37
     )
     
     # 创建数据加载器

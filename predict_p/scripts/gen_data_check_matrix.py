@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -44,9 +45,13 @@ GREY = PatternFill("solid", fgColor="E7E6E6")
 HEAD_FILL = PatternFill("solid", fgColor="DDEBF7")
 
 
-def build(data_root: Path) -> dict:
-    """返回 {race: {split: {attr: count}}}, 以及丢弃数。"""
+def build(data_root: Path, mask_root: str = None) -> dict:
+    """返回 {race: {split: {attr: count}}}, 以及丢弃数。
+
+    同时统计 mask_path 的可用性（F37），用于确认场景级 mask 能被定位到。
+    """
     gt = data_root / "gt"
+    mask_root = mask_root or os.environ.get("MASK_ROOT") or "/root/autodl-tmp/mask"
     per_attr_sheet = {}   # attr -> {sheet: nonnull}
     for a in ATTRS:
         f = gt / f"toMax_gt_{a}.xlsx"
