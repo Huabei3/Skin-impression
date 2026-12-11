@@ -506,12 +506,18 @@ class FacialPreferenceDataset(Dataset):
         理由：skip_sample 会丢掉任一属性缺失的整条样本（本数据集 CA/SA/AF 缺 02/04，
         丢样本率 76%）；fallback_0.5 会把 0.5 当真实标签学习。两者都与论文不符。
         返回值第三位 skip 恒为 False，保留是为了不改动调用方的解包。
+
+        F36（2026-12-11）：缺失处 target 由 0.0 改为 NaN。
+        0.0 是「假标签占位」——只要 loss 里任何一处忘了乘 mask，16170 行 02Attractiveness
+        就会变成"这个肤色吸引力为 0"的真实标签，且完全静默。改成 NaN 后，遗漏 mask 会在
+        BCEWithLogits 里立刻报错，而不是静默学错。
+        loss 侧仍以 mask 为准（NaN 不参与梯度），二者语义一致。
         """
         name = str(original_name).strip()
         per_name = self._attr_score.get(name, {})
         raw = [per_name.get(a, float("nan")) for a in self._attr_names]
         have = [bool(np.isfinite(v)) for v in raw]
-        return (tuple(float(v) if ok else 0.0 for v, ok in zip(raw, have)),
+        return (tuple(float(v) if ok else float("nan") for v, ok in zip(raw, have)),
                 tuple(1.0 if ok else 0.0 for ok in have),
                 False)
 
