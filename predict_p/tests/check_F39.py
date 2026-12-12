@@ -38,7 +38,8 @@ src = (REPO / "predict_p" / "trainer.py").read_text(encoding="utf-8")
 
 # ---- A. ckpt 记录 patience_counter ----
 print("[A] checkpoint 记录 patience_counter")
-_N_PATIENCE_WRITE = src.count('"patience_counter": int(self.patience_counter)')
+# F40 起改为 getattr 容错（测试里构造的假 Trainer 可能没有该属性）
+_N_PATIENCE_WRITE = src.count('"patience_counter": int(getattr(self, "patience_counter", 0))')
 check("_save_best 写入 patience_counter",
       'ckpt = {' in src and _N_PATIENCE_WRITE >= 2,
       f"出现 {_N_PATIENCE_WRITE} 次（_save_best + _save_checkpoint 应为 2）")

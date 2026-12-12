@@ -86,10 +86,21 @@ class ScoreOnlyLoss(nn.Module):
         `(per_element_loss * mask).sum() / mask.sum()`，
         被掩掉的样本对 loss 与梯度均为 0 贡献（旧实现是 `mean_all * (valid/B)`，
         假 0 目标仍进梯度）。
+
+        F40（2026-12-12）：F36 把缺失 target 从 0.0 改成 NaN 之后，这里必须先
+        `nan_to_num` 再算 BCE。否则 `bce_vec` 里含 NaN，而 **NaN × 0 = NaN**，
+        `(bce_vec * w * m).sum()` 整个变 NaN —— 每个 batch 都 NaN，训练立刻全废。
+        语义不变：被 mask 掉的位置乘 0 后仍为 0，只是不再让 NaN 泄漏到求和里。
         """
         target_score = self._maybe_normalize_target_score(target_score)
         target_for_corr = target_score
         target_score = self._apply_label_smoothing(target_score)
+        # F40: 切断 NaN 源（缺失位在 mask 里是 0，数值本身取 0 即可，不会影响梯度）。
+        # 只在确实存在非有限值时才调用，否则会引入多余的浮点误差，
+        # 让"无掩码单头"路径与旧实现不再逐位一致（check_F01 的 [D] 会因此失败）。
+        if not torch.isfinite(target_score).all():
+            target_score = torch.nan_to_num(target_score, nan=0.0, posinf=0.0, neginf=0.0)
+            target_for_corr = torch.nan_to_num(target_for_corr, nan=0.0, posinf=0.0, neginf=0.0)
 
         if self.ew_enabled:
             with torch.no_grad():

@@ -344,6 +344,7 @@ class Trainer:
                     self.nonfinite_batches += 1
                     logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
                     self.optimizer.zero_grad(set_to_none=True)
+                    self._drop_optimizer_state_if_nonfinite()
                     continue
                 self.scaler.scale(loss).backward()
                 self.scaler.unscale_(self.optimizer)
@@ -357,6 +358,7 @@ class Trainer:
                     self.nonfinite_batches += 1
                     logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
                     self.optimizer.zero_grad(set_to_none=True)
+                    self._drop_optimizer_state_if_nonfinite()
                     continue
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), float(self.config["TRAINING"].get("gradient_clip", 1.0)))
@@ -508,6 +510,30 @@ class Trainer:
             patience=patience,
         )
 
+    def _drop_optimizer_state_if_nonfinite(self) -> None:
+        """F40: 跳过 NaN batch 时清掉 Adam 的 NaN 动量。
+
+        F31 只跳过了本步的 param update，但 AdamW 的 exp_avg / exp_avg_sq 若已经进过
+        NaN，后续每个 step 都会把参数推向 NaN —— 表现为"从此每批都 NaN，训练假死"。
+        这里检测到动量里出现非有限值就整体重置该参数的状态（等价于重新 warm-up）。
+        """
+        st = getattr(self.optimizer, "state", None)
+        if not st:
+            return
+        dropped = 0
+        for k in list(st.keys()):
+            vals = st[k]
+            bad = False
+            for vv in vals.values():
+                if torch.is_tensor(vv) and not torch.isfinite(vv).all():
+                    bad = True
+                    break
+            if bad:
+                del st[k]
+                dropped += 1
+        if dropped:
+            logger.warning(f"[nonfinite] dropped NaN optimizer state for {dropped} tensors")
+
     def _write_done_marker(self, last_epoch: int, num_epochs: int,
                            early_stopped: bool, patience: int) -> None:
         """F39: 写 results/TRAINING_DONE.json，作为「本折已训完」的唯一判据。"""
@@ -576,8 +602,8 @@ class Trainer:
             "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
             # F39: 早停计数必须一并落盘，否则续训时 patience 归零会让该折多训 patience 个 epoch
-            "patience_counter": int(self.patience_counter),
-            "best_val_r": float(self.best_val_r),
+            "patience_counter": int(getattr(self, "patience_counter", 0)),
+            "best_val_r": float(getattr(self, "best_val_r", -float("inf"))),
         }
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / "best_model.pth"
         torch.save(ckpt, ckpt_path)
@@ -601,8 +627,8 @@ class Trainer:
             "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
             # F39: 同上
-            "patience_counter": int(self.patience_counter),
-            "best_val_r": float(self.best_val_r),
+            "patience_counter": int(getattr(self, "patience_counter", 0)),
+            "best_val_r": float(getattr(self, "best_val_r", -float("inf"))),
         }
         torch.save(ckpt, ckpt_path)
 
