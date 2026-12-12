@@ -162,11 +162,24 @@ class Trainer:
         self.start_epoch = int(ckpt.get("epoch", -1)) + 1
         self.best_val_loss = float(ckpt.get("metrics", {}).get("val_loss", float("inf")))
         # F02: 同时恢复 best_val_r，避免 resume 后把第一个 epoch 误判为 best
-        self.best_val_r = float(ckpt.get("metrics", {}).get("pearson_r", -float("inf")))
-        self.patience_counter = 0  # resume 时重置 patience
+        self.best_val_r = float(ckpt.get("metrics", {}).get(
+            "pearson_r", ckpt.get("best_val_r", -float("inf"))))
+        # F39: patience 必须恢复，不能归零。
+        # 归零会让"中断后续训"比"不中断"多训 patience 个 epoch，改变该折的训练预算，
+        # 使同一折两次运行结果不可比，论文里 patience=100 的说法也不再成立。
+        # 旧 ckpt（F39 之前）没有该字段，退回 0 并明确告警，提醒该折预算已失真。
+        if "patience_counter" in ckpt:
+            self.patience_counter = int(ckpt["patience_counter"])
+        else:
+            self.patience_counter = 0
+            logger.warning(
+                "  [F39] checkpoint 未记录 patience_counter（F39 之前保存的权重），"
+                "本次续训的早停预算会偏长；若非必要请从头训练该折。"
+            )
 
         logger.info(f"  Resuming from epoch {self.start_epoch} "
-                    f"(best_val_r={self.best_val_r:.4f}, best_val_loss={self.best_val_loss:.4f})")
+                    f"(best_val_r={self.best_val_r:.4f}, best_val_loss={self.best_val_loss:.4f}, "
+                    f"patience_counter={self.patience_counter})")
 
     @staticmethod
     def _maybe_normalize_target_score(target_score: torch.Tensor) -> torch.Tensor:
@@ -439,6 +452,11 @@ class Trainer:
         patience = int(self.config["TRAINING"].get("early_stopping_patience", 20))
         interval = int(self.config["TRAINING"].get("checkpoint_interval", 100))
 
+        # F39: 若 start_epoch >= num_epochs（例如 resume 时已达上限），循环不执行，
+        # 这两个变量必须先有定义，否则写 DONE 标记时会 UnboundLocalError。
+        epoch = self.start_epoch - 1
+        early_stopped = False
+
         for epoch in range(self.start_epoch, num_epochs):
             train_m = self.train_epoch(epoch)
             val_m = self.validate()
@@ -473,10 +491,47 @@ class Trainer:
 
             if self.patience_counter >= patience:
                 logger.info("Early stopping triggered.")
+                early_stopped = True
                 break
 
         if self.writer:
             self.writer.close()
+
+        # F39: 训练结束写完成标记。
+        # 只看 best_model.pth 是否存在无法区分「训完」与「训到一半崩了」——
+        # 训练过程中每个 val_r 提升的 epoch 都会覆盖 best_model.pth。
+        # 这个文件是唯一可靠的"本折已完成"信号，供给 run_loso*.sh 判断 SKIP / RESUME。
+        self._write_done_marker(
+            last_epoch=epoch,
+            num_epochs=num_epochs,
+            early_stopped=early_stopped,
+            patience=patience,
+        )
+
+    def _write_done_marker(self, last_epoch: int, num_epochs: int,
+                           early_stopped: bool, patience: int) -> None:
+        """F39: 写 results/TRAINING_DONE.json，作为「本折已训完」的唯一判据。"""
+        try:
+            result_dir = Path(self.config["RESULT_DIR"])
+            result_dir.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "finished": True,
+                "last_epoch": int(last_epoch) + 1,        # 1-based，与日志一致
+                "num_epochs": int(num_epochs),
+                "early_stopped": bool(early_stopped),
+                "patience": int(patience),
+                "final_patience_counter": int(self.patience_counter),
+                "best_val_r": float(self.best_val_r),
+                "best_val_loss": float(self.best_val_loss),
+                "git_hash": str(self._fingerprint(self.config).get("git_hash", "")),
+                "resumed_from_epoch": int(self.start_epoch),
+            }
+            with open(result_dir / "TRAINING_DONE.json", "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2, ensure_ascii=False)
+            logger.info(f"[F39] TRAINING_DONE.json written "
+                        f"(epochs={payload['last_epoch']}, early_stopped={early_stopped})")
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[F39] failed to write TRAINING_DONE.json: {e}")
 
     @staticmethod
     def _fingerprint(config: Dict) -> Dict[str, object]:
@@ -520,6 +575,9 @@ class Trainer:
             "config": self.config,
             "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
+            # F39: 早停计数必须一并落盘，否则续训时 patience 归零会让该折多训 patience 个 epoch
+            "patience_counter": int(self.patience_counter),
+            "best_val_r": float(self.best_val_r),
         }
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / "best_model.pth"
         torch.save(ckpt, ckpt_path)
@@ -542,6 +600,9 @@ class Trainer:
             "config": self.config,
             "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
+            # F39: 同上
+            "patience_counter": int(self.patience_counter),
+            "best_val_r": float(self.best_val_r),
         }
         torch.save(ckpt, ckpt_path)
 

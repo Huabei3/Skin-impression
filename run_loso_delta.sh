@@ -38,10 +38,24 @@ run_race () {
   for FM in $FOLDS; do
     local exp_dir="$OUT/${EXP}/predict_p_${RACE}_${FM}"
     local ckpt="$exp_dir/checkpoints/best_model.pth"
-    if [ -f "$ckpt" ]; then
-      echo "SKIP $RACE $FM (ckpt exists)"
+    local done_marker="$exp_dir/results/TRAINING_DONE.json"
+    local resume_flag=""
+
+    # F39: 三态判断（不要只看 ckpt 是否存在）
+    #   ① 有 TRAINING_DONE.json      -> 本折确已训完，SKIP
+    #   ② 没有 DONE 但有 ckpt        -> 中途崩了，从【本折自己的】ckpt 续训
+    #   ③ 两者都没有                 -> 从 0 训
+    if [ -f "$done_marker" ]; then
+      echo "SKIP   $RACE $FM (TRAINING_DONE.json exists)"
       continue
     fi
+    if [ -f "$ckpt" ]; then
+      echo "RESUME $RACE $FM (no DONE marker, resuming from own ckpt)"
+      resume_flag="--resume $ckpt"
+    else
+      echo "TRAIN  $RACE $FM (from scratch)"
+    fi
+
     echo "=== LOSO train  race=$RACE  holdout=$FM  val_scene=$HOLDOUT_SCENE  $(date '+%F %T') ==="
     CUDA_VISIBLE_DEVICES=$GPU python predict_p/train.py \
       --model-variant v3 \
@@ -54,7 +68,8 @@ run_race () {
       --rgb-backbone simple_cnn --global-backbone simple_cnn \
       --data-root "$DATA" --output-root "$OUT" \
       --gt-excel ${GT:-/root/autodl-tmp/gt/toMax_gt.xlsx} \
-      --exp-name "$EXP" --num-workers "$NW" --batch-size "$BS"
+      --exp-name "$EXP" --num-workers "$NW" --batch-size "$BS" \
+      $resume_flag
   done
 }
 
