@@ -38,9 +38,10 @@ src = (REPO / "predict_p" / "trainer.py").read_text(encoding="utf-8")
 
 # ---- A. ckpt 记录 patience_counter ----
 print("[A] checkpoint 记录 patience_counter")
+_N_PATIENCE_WRITE = src.count('"patience_counter": int(self.patience_counter)')
 check("_save_best 写入 patience_counter",
-      'ckpt = {' in src and src.count('"patience_counter": int(self.patience_counter)') >= 2,
-      f"出现 {src.count('\"patience_counter\": int(self.patience_counter)')} 次（_save_best + _save_checkpoint 应为 2）")
+      'ckpt = {' in src and _N_PATIENCE_WRITE >= 2,
+      f"出现 {_N_PATIENCE_WRITE} 次（_save_best + _save_checkpoint 应为 2）")
 
 # ---- B. 续训恢复而非归零 ----
 print("[B] 续训恢复 patience_counter")
