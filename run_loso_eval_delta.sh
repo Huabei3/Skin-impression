@@ -62,7 +62,7 @@ python - <<'PY'
 import glob, os, json
 import pandas as pd
 OUT = os.environ.get("OUT", "/root/autodl-tmp/deepskin/predict_p/output")
-EXP = os.environ.get("EXP", "loso_v3_lossmask")
+EXP = os.environ.get("EXP", "loso_v3_delta_lab")
 rows = []
 for x in sorted(glob.glob(f"{OUT}/{EXP}/predict_p_*/results/test_results.xlsx")):
     tag = os.path.basename(os.path.dirname(os.path.dirname(x)))  # predict_p_AF_m09

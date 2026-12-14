@@ -808,6 +808,9 @@ def main():
     parser.add_argument("--split", choices=["train", "val", "test"], default="test")
     parser.add_argument("--data-root", type=str, default=None)
     parser.add_argument("--gt-excel", type=str, default=None)
+    parser.add_argument("--attribute-gt-dir", type=str, default=None,
+                        help="F41: 分属性 GT 目录（toMax_gt_{attr}.xlsx）。"
+                             "缺省时按 data_root/gt 或 gt_excel 同目录推导，与 train.py 一致。")
     parser.add_argument("--output-root", type=str, default=None)
     parser.add_argument("--batch-size", type=int, default=None)
     parser.add_argument("--num-workers", type=int, default=0)
@@ -913,6 +916,18 @@ def main():
             config["ATTRIBUTE_HEAD_NAMES"] = [s.strip() for s in str(args.attributes).split(",") if s.strip()]
     if args.model_backbone is not None:
         config["MODEL_BACKBONE"] = str(args.model_backbone)      # F13
+    # F41（2026-12-14）：补上与 train.py:557-565 一致的 ATTRIBUTE_GT_DIR 推导。
+    # 缺这一段时，test_only 的 config 里 ATTRIBUTE_GT_DIR 为 None，
+    # create_data_loaders → FacialPreferenceDataset → _guard_attribute_gt (F08) 直接抛错：
+    #   "[attr-gt] 声明了 10 个属性 head，但没加载到任何属性 GT（attribute_gt_dir 为空）"
+    # 训练侧有推导、推理侧没有 —— 是 F13「CLI 不对齐」的遗留。
+    if config.get("ATTRIBUTE_HEAD_NAMES"):
+        if getattr(args, "attribute_gt_dir", None) is not None:
+            config["ATTRIBUTE_GT_DIR"] = str(Path(args.attribute_gt_dir))
+        elif getattr(args, "data_root", None) is not None:
+            config["ATTRIBUTE_GT_DIR"] = str(Path(args.data_root) / "gt")
+        else:
+            config["ATTRIBUTE_GT_DIR"] = str(Path(config["GT_EXCEL_PATH"]).parent)
     if args.no_pretrained:
         config["MODEL"]["face_stream"]["rgb_pretrained"] = False
         config["MODEL"]["global_stream"]["pretrained"] = False
