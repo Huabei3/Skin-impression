@@ -313,34 +313,29 @@ class Trainer:
     def _keep_frozen_backbones_eval(self) -> None:
         """7.1：冻结的编码器必须保持 eval（防 Dropout / BN 统计在 model.train() 后被改写）。
 
-        注意：判断「是否冻结」要看骨干**本体**（backbone_raw.backbone / stream.backbone），
-        不能看整个 holder——holder 里还挂着可训练的 proj 层，会让 any(requires_grad) 恒为 True。
+        审计复核要点：只对**编码器本体**（backbone_raw.backbone / stream.backbone）做 eval，
+        不要对 holder（backbone_raw）做 eval —— holder 里还挂着可训练的 proj 层
+        （Linear+BN+ReLU+Dropout），把 holder 置 eval 会把投影层的 BN/Dropout 也切到评估模式。
         """
         for mod_name in ("face_stream", "global_stream"):
             stream = getattr(self.model, mod_name, None)
             if stream is None:
                 continue
-            branch = getattr(stream, "rgb_branch", None)
             candidates = []
+            branch = getattr(stream, "rgb_branch", None)
             if branch is not None:
                 raw = getattr(branch, "backbone_raw", None)
                 if raw is not None:
-                    candidates.append(getattr(raw, "backbone", raw))
+                    enc = getattr(raw, "backbone", None)
+                    if enc is not None:
+                        candidates.append(enc)
             gb = getattr(stream, "backbone", None)
             if gb is not None:
                 candidates.append(gb)
             for enc in candidates:
                 params = list(enc.parameters())
                 if params and not any(p.requires_grad for p in params):
-                    # 同时把外层 holder 也置 eval（enc 的 training 与 holder 互不传染）
                     enc.eval()
-                    parent = enc
-                    for _ in range(2):
-                        parent = parent.parent if hasattr(parent, "parent") else parent
-                    # 显式把 holder 本身也 eval，避免只 ev 了内层
-                    holder = getattr(branch, "backbone_raw", None) if branch is not None else None
-                    if holder is not None and not any(p.requires_grad for p in holder.backbone.parameters() if hasattr(holder, "backbone")):
-                        holder.eval()
 
     def train_epoch(self, epoch: int) -> Dict[str, float]:
         self.model.train()
@@ -638,8 +633,30 @@ class Trainer:
             fp["split_path"] = str(split_path)
         return fp
 
+    def _collect_pretrained_info(self) -> dict:
+        """7.1：把各骨干的 pretrained_info（来源/哈希）收集起来写进 checkpoint。"""
+        out = {}
+        for stream_name in ("face_stream", "global_stream"):
+            stream = getattr(self.model, stream_name, None)
+            if stream is None:
+                continue
+            branch = getattr(stream, "rgb_branch", None)
+            holders = []
+            if branch is not None:
+                if getattr(branch, "backbone_raw", None) is not None:
+                    holders.append(("face_rgb", branch.backbone_raw))
+            if getattr(stream, "backbone", None) is not None:
+                holders.append(("global", stream.backbone))
+            for tag, holder in holders:
+                pi = getattr(holder, "pretrained_info", None)
+                if isinstance(pi, dict):
+                    out[tag] = {k: (v if not isinstance(v, (bytes, bytearray)) else "<bytes>")
+                                for k, v in pi.items()}
+        return out
+
     def _save_best(self, epoch: int, metrics: Dict[str, float]) -> None:
         ckpt = {
+            "pretrained_info": self._collect_pretrained_info(),
             "epoch": epoch,
             "model_state_dict": self.model.state_dict(),
             "optimizer_state_dict": self.optimizer.state_dict(),
@@ -665,6 +682,7 @@ class Trainer:
     def _save_checkpoint(self, epoch: int, metrics: Dict[str, float]) -> None:
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / f"checkpoint_epoch_{epoch+1}.pth"
         ckpt = {
+            "pretrained_info": self._collect_pretrained_info(),
             "epoch": epoch,
             "model_state_dict": self.model.state_dict(),
             "optimizer_state_dict": self.optimizer.state_dict(),

@@ -53,6 +53,31 @@ def test_D_freeze_semantics():
 def test_E_frozen_stays_eval():
     from predict_p.trainer import Trainer
     import torch.nn as nn
+    f = ViTBackbone(pretrained=False, out_dim=64, freeze=True)   # f.backbone = timm encoder (被冻结)
+    class _Stream(nn.Module):
+        def __init__(self, raw):
+            super().__init__()
+            self.rgb_branch = nn.Module()
+            self.rgb_branch.backbone_raw = raw     # holder = ViTBackbone（含可训练 proj）
+    class Holder(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.face_stream = _Stream(f)
+    t = Trainer.__new__(Trainer)          # 只借用方法，不初始化
+    t.model = Holder()
+    t.model.train()
+    t._keep_frozen_backbones_eval()
+    # 编码器本体（f.backbone）要 eval；投影层（f.proj，可训练）必须仍是 train
+    ok = (not f.backbone.training) and f.proj.training
+    return ok, (f"encoder training={f.backbone.training}（期望 False） "
+                f"proj.training={f.proj.training}（期望 True，审计 7.1 要求）")
+
+def test_F_ckpt_records_info():
+    """7.1：checkpoint 里要带 pretrained_info（来源+哈希），不能只挂在模块上。"""
+    from predict_p.trainer import Trainer
+    t = Trainer.__new__(Trainer)
+    import torch.nn as nn
+    from predict_p.models.backbones import ViTBackbone
     f = ViTBackbone(pretrained=False, out_dim=64, freeze=True)
     class _Stream(nn.Module):
         def __init__(self, raw):
@@ -63,11 +88,11 @@ def test_E_frozen_stays_eval():
         def __init__(self):
             super().__init__()
             self.face_stream = _Stream(f)
-    t = Trainer.__new__(Trainer)          # 只借用方法，不初始化
     t.model = Holder()
-    t.model.train()
-    t._keep_frozen_backbones_eval()
-    return (not f.training), f"调用 _keep_frozen_backbones_eval 后 training={f.training}（期望 False）"
+    info = t._collect_pretrained_info()
+    ok = isinstance(info, dict) and "face_rgb" in info and "state_dict_sha256" in info["face_rgb"]
+    return ok, f"pretrained_info keys={list(info.keys())}"
+
 
 def main():
     res = []
@@ -75,7 +100,8 @@ def main():
                      ("B 随机可区分", test_B_random),
                      ("C CLI 契约", test_C_cli_contract),
                      ("D 冻结语义", test_D_freeze_semantics),
-                     ("E 冻结保持 eval", test_E_frozen_stays_eval)):
+                     ("E 冻结保持 eval", test_E_frozen_stays_eval),
+                     ("F ckpt 记录权重信息", test_F_ckpt_records_info)):
         ok, msg = fn()
         res.append(ok)
         print(f"[{name}] {'PASS' if ok else 'FAIL'}  {msg}")

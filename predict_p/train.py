@@ -590,6 +590,16 @@ def main() -> None:
         if _gb != "simple_cnn":
             config["MODEL"]["global_stream"]["pretrained"] = _want
     config["RGB_WEIGHTS"] = args.rgb_weights
+    # 7.1：拒绝「冻结随机权重」——这是审计复核指出的漏网配置（默认命令仍会产生它）
+    _rb_final = str(config["MODEL"]["face_stream"].get("rgb_backbone", ""))
+    _pre_final = bool(config["MODEL"]["face_stream"].get("rgb_pretrained", False))
+    _frz_final = bool(config["MODEL"]["face_stream"].get("freeze_backbone", False))
+    if _frz_final and not _pre_final and _rb_final != "simple_cnn":
+        raise SystemExit(
+            f"[7.1] 拒绝『冻结随机权重』：rgb_backbone={_rb_final} freeze_backbone=True "
+            f"但 rgb_pretrained=False。要么加 --rgb-weights imagenet（加载预训练），"
+            f"要么去掉 --freeze-backbone（改为可训练随机权重对照）。"
+        )
     # ======================================
 
     if "DATALOADER" not in config or not isinstance(config["DATALOADER"], dict):

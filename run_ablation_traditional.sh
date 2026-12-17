@@ -33,7 +33,8 @@ declare -A GROUP_ARGS=(
   [lab_center_v3]="--rgb-backbone simple_cnn --global-backbone simple_cnn --ablation-lab-center --lab-point-csv $LAB_POINT_CSV"
   [mobilenetv3s_v3]="--rgb-backbone mobilenet_v3_small --global-backbone simple_cnn"
   [resnet50_loss_mask_v3]="--rgb-backbone resnet50 --global-backbone simple_cnn"
-  [vitb16_v3]="--rgb-backbone vit_b_16 --global-backbone simple_cnn --freeze-backbone --batch-size 8"
+  # 7.1：必须显式 --rgb-weights imagenet；否则 --rgb-backbone vit_b_16 仍是「随机+冻结」
+  [vitb16_v3]="--rgb-backbone vit_b_16 --global-backbone simple_cnn --freeze-backbone --rgb-weights imagenet --batch-size 8"
   [cross_attn_v3]="--rgb-backbone simple_cnn --global-backbone simple_cnn --ablation-fusion-type cross_attn"
   [true_cross_attn_v3]="--rgb-backbone simple_cnn --global-backbone simple_cnn --ablation-fusion-type true_cross_attn"
   [se_fusion_v3]="--rgb-backbone simple_cnn --global-backbone simple_cnn --ablation-fusion-type se_gated"
