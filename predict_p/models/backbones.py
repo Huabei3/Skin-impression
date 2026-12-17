@@ -130,6 +130,9 @@ class MobileNetV3Backbone(nn.Module):
         net.classifier = nn.Identity()
         self.backbone = net
         self.out_dim = int(out_dim)
+        self.pretrained_info = {"pretrained": bool(pretrained), "variant": variant}
+        if pretrained:
+            self.pretrained_info["state_dict_sha256"] = state_dict_sha256(net)
         self.proj = nn.Sequential(
             nn.Linear(in_features, int(out_dim)),
             nn.BatchNorm1d(int(out_dim)),
@@ -246,6 +249,8 @@ class SwinTBackbone(nn.Module):
         except ImportError:
             raise ImportError("Swin backbone requires timm: pip install timm")
         self.backbone = timm.create_model("swin_tiny_patch4_window7_224", pretrained=pretrained, num_classes=0)
+        self.pretrained_info = _timm_pretrained_info(self.backbone, "swin_tiny_patch4_window7_224", pretrained)
+        self.pretrained_info["state_dict_sha256"] = state_dict_sha256(self.backbone)
         in_features = self.backbone.num_features  # 768
         self.out_dim = int(out_dim)
         self.proj = nn.Sequential(

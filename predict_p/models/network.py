@@ -156,8 +156,48 @@ class PredictPNetwork(nn.Module):
     def attribute_names(self) -> List[str]:
         return list(self._attribute_names)
 
+    def _pretrained_backbone_modules(self):
+        """7.2：已加载预训练权重的骨干（及其全部子模块）——它们必须被 _initialize_weights 跳过。
+
+        一旦 resnet50/mobilenet/efficientnet 或 timm 骨干开了 pretrained=True，
+        全局重初始化会把 ImageNet 权重（含 BN 的 running_mean/running_var）改写成随机值。
+        标记来源：backbones.py 各 backbone 的 `pretrained_info["pretrained"]`、
+        face_stream.RGBBranch 的 `pretrained_info`、以及 `_pretrained_loaded`。
+        """
+        skip = set()
+        for stream in (getattr(self, "face_stream", None), getattr(self, "global_stream", None)):
+            if stream is None:
+                continue
+            branch = getattr(stream, "rgb_branch", None)
+            holders = []
+            if branch is not None:
+                holders.append(branch)
+                raw = getattr(branch, "backbone_raw", None)
+                if raw is not None:
+                    holders.append(raw)
+            gb = getattr(stream, "backbone", None)
+            if gb is not None:
+                holders.append(gb)
+            for holder in holders:
+                is_pre = bool(getattr(holder, "_pretrained_loaded", False))
+                pi = getattr(holder, "pretrained_info", None)
+                if isinstance(pi, dict) and pi.get("pretrained"):
+                    is_pre = True
+                if is_pre:
+                    # 跳过「loader 本身」和它下面真正的编码器子模块
+                    skip.add(id(holder))
+                    ff = (getattr(holder, "backbone", None)
+                          or getattr(holder, "backbone_raw", None)
+                          or holder)
+                    for sub in ff.modules():
+                        skip.add(id(sub))
+        return skip
+
     def _initialize_weights(self) -> None:
+        skip = self._pretrained_backbone_modules()
         for m in self.modules():
+            if id(m) in skip:
+                continue
             if isinstance(m, nn.Conv2d):
                 nn.init.kaiming_normal_(m.weight, mode="fan_out", nonlinearity="relu")
                 if m.bias is not None:

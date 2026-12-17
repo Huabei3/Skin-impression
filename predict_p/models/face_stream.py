@@ -108,6 +108,13 @@ class RGBBranch(nn.Module):
             self.backbone_raw = nn.Sequential(*list(net.children())[:-1])
             self._needs_projection = True
             self._in_features = in_features
+            if pretrained:
+                # 7.2: 标记已加载预训练权重（供 network._initialize_weights 跳过）
+                # 挂在 backbone_raw 上（network 的检测会先读 holder，再读 holder.backbone）
+                from .backbones import state_dict_sha256 as _sdsha
+                self.backbone_raw.pretrained_info = {
+                    "pretrained": True, "backbone": "resnet50",
+                    "state_dict_sha256": _sdsha(self.backbone_raw)}
         elif backbone == "efficientnet_b0":
             net = models.efficientnet_b0(pretrained=pretrained)
             in_features = net.classifier[1].in_features
@@ -115,6 +122,11 @@ class RGBBranch(nn.Module):
             self.backbone_raw = net
             self._needs_projection = True
             self._in_features = in_features
+            if pretrained:
+                from .backbones import state_dict_sha256 as _sdsha
+                self.backbone_raw.pretrained_info = {
+                    "pretrained": True, "backbone": "efficientnet_b0",
+                    "state_dict_sha256": _sdsha(self.backbone_raw)}
         elif backbone == "simple_cnn":
             from .backbones import SimpleCNNBackbone as _SimpleCNN
             self.backbone_raw = _SimpleCNN(in_channels=3, out_dim=int(feature_dim))
