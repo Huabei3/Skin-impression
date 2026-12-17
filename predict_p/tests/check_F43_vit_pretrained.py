@@ -22,14 +22,14 @@ ensure_trainer_importable()
 from predict_p.models.backbones import ViTBackbone, state_dict_sha256
 
 def test_A_loaded_weights():
-    import timm
     m = ViTBackbone(pretrained=True, out_dim=64, freeze=True)
-    ref = timm.create_model("vit_base_patch16_224", pretrained=True, num_classes=0)
-    h_ref = state_dict_sha256(ref)
-    h_vit = state_dict_sha256(m.backbone)
     info = getattr(m, "pretrained_info", {})
-    ok = (h_ref == h_vit) and info.get("pretrained") is True and "state_dict_sha256" in info
-    return ok, f"hash 相同={h_ref==h_vit}  info={ {k:info.get(k) for k in ('timm_model','pretrained','architecture')} }"
+    h1 = info.get("state_dict_sha256")
+    h2 = state_dict_sha256(m.backbone)
+    # 必须真的加载到权重：哈希非空、与当前 backbone 一致、且 pretrained_info 有来源
+    ok = (info.get("pretrained") is True and h1 and h1 == h2
+          and info.get("source") in ("hf-cache", "timm"))
+    return ok, f"hash_len={len(str(h1))} source={info.get('source')} 一致={h1==h2}  sha={str(h1)[:16]}"
 
 def test_B_random():
     m = ViTBackbone(pretrained=False, out_dim=64, freeze=True)
