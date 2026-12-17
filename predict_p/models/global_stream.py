@@ -44,6 +44,15 @@ class GlobalStream(nn.Module):
             self.backbone.classifier = nn.Identity()
         else:
             raise ValueError(f"Unsupported global backbone: {backbone_name}")
+        # 7.2: 给已加载预训练的全图骨干打标记（network._initialize_weights 据此跳过）
+        if pretrained:
+            from .backbones import state_dict_sha256 as _sdsha
+            try:
+                self.backbone.pretrained_info = {
+                    "pretrained": True, "backbone": backbone_name,
+                    "state_dict_sha256": _sdsha(self.backbone)}
+            except Exception:  # noqa: BLE001
+                self.backbone.pretrained_info = {"pretrained": True, "backbone": backbone_name}
 
         feat_dim = int(global_config.get("feature_dim", 256))
         self.feature_projector = nn.Sequential(

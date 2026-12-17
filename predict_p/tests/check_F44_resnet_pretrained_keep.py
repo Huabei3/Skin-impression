@@ -104,12 +104,47 @@ def test_D_marker():
     return ok, f"backbone_raw.pretrained_info={pi}"
 
 
+def test_E_frozen_resnet_and_double():
+    """7.2 复核：冻结人脸 ResNet50 不报错（Sequential 无 .backbone），
+    且 global resnet50 的预训练权重同样不被 _initialize_weights 改写。"""
+    from predict_p.trainer import Trainer
+    import torch.nn as nn
+    from predict_p.models.backbones import state_dict_sha256
+    cfg = _cfg("resnet50")
+    cfg["MODEL"]["face_stream"]["freeze_backbone"] = True
+    cfg["MODEL"]["global_stream"]["backbone"] = "resnet50"
+    cfg["MODEL"]["global_stream"]["pretrained"] = True
+    torch.manual_seed(0)
+    net = PredictPNetwork(cfg, model_variant="v3")
+    # 1) global resnet50 的 conv1 是否仍是预训练权重（与 torchvision ref 一致）
+    import torchvision.models as tm
+    ref = tm.resnet50(pretrained=True)
+    gb = net.global_stream.backbone            # nn.Sequential
+    gconv1 = None
+    for m in gb.modules():
+        if isinstance(m, nn.Conv2d):
+            gconv1 = m; break
+    d = float((gconv1.weight.detach() - ref.conv1.weight.detach()).abs().max())
+    # 2) 冻结脸分支：helper 不能报错，且 proj 仍 train
+    class _Holder(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.face_stream = net.face_stream
+            self.global_stream = net.global_stream
+    t = Trainer.__new__(Trainer); t.model = _Holder()
+    t.model.train()
+    t._keep_frozen_backbones_eval()
+    ok = (d < 1e-5) and net.face_stream.rgb_branch.feature_projector.training
+    return ok, f"global resnet conv1 max|Δ|={d:.3e}（应≈0） proj.training={net.face_stream.rgb_branch.feature_projector.training}"
+
+
 def main():
     res = []
     for name, fn in (("A 加载后与参考一致", test_A_load_matches_reference),
                      ("B 重初始化不改权重", test_B_init_keeps_weights),
                      ("C simple_cnn 仍被初始化", test_C_simple_cnn_still_inited),
-                     ("D pretrained 标记", test_D_marker)):
+                     ("D pretrained 标记", test_D_marker),
+                     ("E 冻结resnet+双resnet", test_E_frozen_resnet_and_double)):
         ok, msg = fn()
         res.append(ok)
         print(f"[{name}] {'PASS' if ok else 'FAIL'}  {msg}")

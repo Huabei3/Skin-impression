@@ -326,13 +326,17 @@ class Trainer:
             if branch is not None:
                 raw = getattr(branch, "backbone_raw", None)
                 if raw is not None:
+                    # ViT/Swin/CLIP/MobileNet: raw 本身是 backbone（可能有 .backbone 子属性）
+                    # ResNet50/EfficientNet: raw 是 nn.Sequential（没有 .backbone 属性）
+                    # → 如果 raw 有 .backbone 就取它（timm 编码器），否则用 raw 自己
                     enc = getattr(raw, "backbone", None)
-                    if enc is not None:
-                        candidates.append(enc)
+                    candidates.append(enc if enc is not None else raw)
             gb = getattr(stream, "backbone", None)
             if gb is not None:
                 candidates.append(gb)
             for enc in candidates:
+                if enc is None:
+                    continue
                 params = list(enc.parameters())
                 if params and not any(p.requires_grad for p in params):
                     enc.eval()
