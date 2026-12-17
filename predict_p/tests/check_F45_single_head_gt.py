@@ -60,12 +60,46 @@ def test_D_shuffle_gt_order():
     return ok, f"原序 r={a['pearson']:.4f} 打乱后 r={b['pearson']:.4f}"
 
 
+def test_E_export_single_head_has_attribute_sheet():
+    """7.3 复核：实际导出 xlsx（单头路径）后，Overall 与 Overall_01Preference 都要有值。"""
+    import tempfile, types
+    import numpy as np
+    from pathlib import Path
+    import openpyxl
+    preds = np.array([[0.1], [0.2], [0.3], [0.4]])
+    names = ["a", "b", "c", "d"]
+    gt = {"a": {"01Preference": 0.4}, "b": {"01Preference": 0.3},
+          "c": {"01Preference": 0.2}, "d": {"01Preference": 0.1}}
+    meta = [{"original_name": n, "scene_person": "p"} for n in names]
+    result = {"predictions": preds, "metadata": meta}
+    args = types.SimpleNamespace()
+    with tempfile.TemporaryDirectory() as td:
+        out = str(Path(td) / "r.xlsx")
+        TO.export_to_xlsx(out, args, result, per_attr_gt=gt)
+        wb = openpyxl.load_workbook(out)
+        def overall(sheet):
+            ws = wb[sheet]
+            d = {}
+            for r in range(2, ws.max_row + 1):
+                k = ws.cell(r, 1).value
+                v = ws.cell(r, 2).value
+                if k:
+                    d[k] = v
+            return d
+        o = overall("Overall")
+        oa = overall("Overall_01Preference")
+    r_ok = abs(o.get("pearson_r", 0) - (-1.0)) < 1e-6
+    r2_ok = oa.get("pearson_r") is not None and abs(oa.get("pearson_r") - (-1.0)) < 1e-6
+    return (r_ok and r2_ok), f"Overall r={o.get('pearson_r')}  Overall_01Preference r={oa.get('pearson_r')}"
+
+
 def main():
     res = []
     for name, fn in (("A 反序例 r=-1", test_A_reversed),
                      ("B 无 pred0 占位", test_B_no_placeholder),
                      ("C 单头也加载 GT", test_C_single_head_loads_gt),
-                     ("D 打乱 GT 行序不变", test_D_shuffle_gt_order)):
+                     ("D 打乱 GT 行序不变", test_D_shuffle_gt_order),
+                     ("E 单头实际导出的属性页", test_E_export_single_head_has_attribute_sheet)):
         ok, msg = fn()
         res.append(ok)
         print(f"[{name}] {'PASS' if ok else 'FAIL'}  {msg}")

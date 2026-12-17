@@ -706,8 +706,10 @@ def export_to_xlsx(
         pred_col = ps[:, col_idx] if is_multi else ps.flatten()
 
         # Load GT score for this attribute
+        # 7.3: 单头也要按图名取真实 GT —— 旧代码 `per_attr_gt and is_multi` 会让
+        #      Overall_01Preference 等属性页在单头时全是 NaN（审计复核指出）。
         tgt_col = np.full(len(metadata), np.nan)
-        if per_attr_gt and is_multi:
+        if per_attr_gt:
             for i, meta in enumerate(metadata):
                 name = meta["original_name"]
                 tgt_col[i] = per_attr_gt.get(name, {}).get(attr, np.nan)
