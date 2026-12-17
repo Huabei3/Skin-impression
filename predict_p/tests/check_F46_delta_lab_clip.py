@@ -90,12 +90,28 @@ def test_D_masked_channel_zero():
     return True, f"（L 通道 grad={g:.3e}，注意 center_mask 全 1 时也会给梯度）"
 
 
+def test_E_plain_lab_center_still_clamps():
+    """7.6 复核：普通 lab_center（未启用 ΔLab）应保持旧的「缩放+双边 clamp」行为。
+    构造：scale=128, pred=200, tgt=300 → clamp 后两者都是 1 → center_loss=0。"""
+    t = _bare_trainer()
+    t._delta_lab = False                      # 纯 lab_center 路径
+    t._delta_mask = torch.tensor([0.0, 0.0, 0.0])
+    pred = torch.tensor([[200.0, 0.0, 0.0]])
+    tgt = torch.tensor([[300.0, 0.0, 0.0]])
+    loss, d = t._compute_loss(torch.zeros(1, 1), torch.zeros(1, 1), torch.ones(1, 1),
+                              pred, tgt, center_mask=torch.ones(1, 3))
+    center = float(d.get("center", 0.0))
+    ok = abs(center) < 1e-7                   # 旧 clamp 行为：越界后距离为 0
+    return ok, f"plain lab_center center_loss={center:.6f}（期望 0 = 旧 clamp 行为）"
+
+
 def main():
     res = []
     for name, fn in (("A 新损失=0.5", test_A_new_loss),
                      ("B 新梯度=-0.125", test_B_new_grad),
                      ("C 旧实现=0(有区分力)", test_C_old_is_zero),
-                     ("D 通道 mask", test_D_masked_channel_zero)):
+                     ("D 通道 mask", test_D_masked_channel_zero),
+                     ("E 普通 lab_center 仍 clamp", test_E_plain_lab_center_still_clamps)):
         ok, msg = fn()
         res.append(ok)
         print(f"[{name}] {'PASS' if ok else 'FAIL'}  {msg}")

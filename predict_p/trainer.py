@@ -287,17 +287,31 @@ class Trainer:
                 scale = base.repeat(pred_centers.shape[1] // 3).to(pred_centers.device)
             else:
                 scale = 128.0
-            # 7.6: 不再把预测和真值都截断到 [-1,1]——「同时截断」会让两边越界后
-            #      距离恒为 0、梯度恒为 0（审计 7.6 的 m02rrs13_25 就是这种）。
-            #      改为只做缩放（除以 scale），不截断；ΔLab 语义下每个有效通道的
-            #      损失即 |pred_delta - target_delta| / scale。
-            #      旧行为（截断）通过 config `LAB_DELTA_CLIP=True` 保留可回退。
-            if not bool(self.config.get("LAB_DELTA_DISABLE_CLIP", True)):
+            # 7.6（复核修正）：只有「启用 ΔLab 的通道」（delta_mask>0）才去截断；
+            #   普通 lab_center（无 delta_lab 或 delta_mask=0 的通道）保持旧的双边 clamp，
+            #   以免改变历史普通中心消融的行为（审计指出默认不截断影响过大）。
+            do_clip = bool(self.config.get("LAB_DELTA_DISABLE_CLIP", True))
+            if not self._delta_lab:
+                # 纯 lab_center 路径：完全保持旧行为（缩放 + 双边 clamp）
                 pred_centers = torch.clamp(pred_centers / scale, -1.0, 1.0)
                 target_center = torch.clamp(target_center / scale, -1.0, 1.0)
             else:
-                pred_centers = pred_centers / scale
-                target_center = target_center / scale
+                # 先缩放
+                pred_scaled = pred_centers / scale
+                target_scaled = target_center / scale
+                if do_clip:
+                    # 对「未启用 ΔLab 的通道」保持旧 clamp；ΔLab 通道不截断
+                    _dm = self._delta_mask.to(pred_scaled.device).repeat(pred_scaled.shape[1] // 3)
+                    _dm = _dm.view(1, -1).expand_as(pred_scaled)
+                    pred_scaled = torch.where(_dm > 0, pred_scaled,
+                                              torch.clamp(pred_scaled, -1.0, 1.0))
+                    target_scaled = torch.where(_dm > 0, target_scaled,
+                                                torch.clamp(target_scaled, -1.0, 1.0))
+                else:
+                    pred_scaled = torch.clamp(pred_scaled, -1.0, 1.0)
+                    target_scaled = torch.clamp(target_scaled, -1.0, 1.0)
+                pred_centers = pred_scaled
+                target_center = target_scaled
             center_l1 = self.center_l1(pred_centers, target_center)      # (B, 3*N)
             if center_mask is not None:
                 n_valid = center_mask.sum().clamp_min(1)
