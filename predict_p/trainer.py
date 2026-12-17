@@ -287,8 +287,17 @@ class Trainer:
                 scale = base.repeat(pred_centers.shape[1] // 3).to(pred_centers.device)
             else:
                 scale = 128.0
-            pred_centers = torch.clamp(pred_centers / scale, -1.0, 1.0)
-            target_center = torch.clamp(target_center / scale, -1.0, 1.0)
+            # 7.6: 不再把预测和真值都截断到 [-1,1]——「同时截断」会让两边越界后
+            #      距离恒为 0、梯度恒为 0（审计 7.6 的 m02rrs13_25 就是这种）。
+            #      改为只做缩放（除以 scale），不截断；ΔLab 语义下每个有效通道的
+            #      损失即 |pred_delta - target_delta| / scale。
+            #      旧行为（截断）通过 config `LAB_DELTA_CLIP=True` 保留可回退。
+            if not bool(self.config.get("LAB_DELTA_DISABLE_CLIP", True)):
+                pred_centers = torch.clamp(pred_centers / scale, -1.0, 1.0)
+                target_center = torch.clamp(target_center / scale, -1.0, 1.0)
+            else:
+                pred_centers = pred_centers / scale
+                target_center = target_center / scale
             center_l1 = self.center_l1(pred_centers, target_center)      # (B, 3*N)
             if center_mask is not None:
                 n_valid = center_mask.sum().clamp_min(1)
