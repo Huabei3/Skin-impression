@@ -101,6 +101,7 @@ class FacialPreferenceDataset(Dataset):
                  allowed_scenes: Optional[List] = None,
                  valid_prefixes: Optional[List[str]] = None,
                  test_prefixes: Optional[List[str]] = None,
+                 exclude_prefixes: Optional[List[str]] = None,
                  split_export_path: Optional[str] = None,
                  lab_point_csv: Optional[str] = None,
                  attribute_gt_dir: Optional[str] = None,
@@ -155,6 +156,7 @@ class FacialPreferenceDataset(Dataset):
         self.uv_log_ratio = bool(uv_log_ratio)
         self.valid_prefixes = self._normalize_prefixes(valid_prefixes)
         self.test_prefixes = self._normalize_prefixes(test_prefixes)
+        self.exclude_prefixes = self._normalize_prefixes(exclude_prefixes) if exclude_prefixes else None
         self.split_export_path = split_export_path
 
         # ===== A13/A14/A15: fit_table.lab_values(i_point,:) 查表 =====
@@ -991,7 +993,8 @@ class FacialPreferenceDataset(Dataset):
         """
         valid_prefixes: Optional[set] = getattr(self, "valid_prefixes", None)
         test_prefixes: Optional[set] = getattr(self, "test_prefixes", None)
-        export_path: Optional[str] = getattr(self, "split_export_path", None)
+        exclude_prefixes: Optional[set] = getattr(self, "exclude_prefixes", None)
+        export_path: Optional[set] = getattr(self, "split_export_path", None)
         
         # 如果没配手动前缀，回退到 stable_by_id_hash
         if not valid_prefixes and not test_prefixes:
@@ -1011,6 +1014,9 @@ class FacialPreferenceDataset(Dataset):
             original_name = str(item.get("original_name", ""))
             prefix = self._extract_prefix_from_original_name(original_name)
             
+            # 7.4: exclude 优先（例：loso_strict 的内层验证身份整段排除出 train）
+            if exclude_prefixes and prefix in exclude_prefixes:
+                continue
             # test 优先（如果一个前缀同时出现在 valid 和 test 中，进 test）
             if test_prefixes and prefix in test_prefixes:
                 test_idx.append(idx)
@@ -1408,6 +1414,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
     # manual_prefix 策略专用配置
     valid_prefixes = config.get("VALID_PREFIXES", None)
     test_prefixes = config.get("TEST_PREFIXES", None)
+    exclude_prefixes = config.get("EXCLUDE_PREFIXES", None)   # 7.4: loso_strict 内层身份整段排除
     split_export_path = config.get("SPLIT_EXPORT_PATH", None)
 
     # v3 is RGB-only, skip loading UV to reduce CPU/I/O overhead.
@@ -1466,6 +1473,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         uv_log_ratio=uv_log_ratio,
         allowed_scenes=allowed_scenes,
         valid_prefixes=valid_prefixes,
+        exclude_prefixes=exclude_prefixes,
         test_prefixes=test_prefixes,
         split_export_path=split_export_path,  # 只在 train 时导出
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
@@ -1496,6 +1504,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         uv_log_ratio=uv_log_ratio,
         allowed_scenes=allowed_scenes,
         valid_prefixes=valid_prefixes,
+        exclude_prefixes=exclude_prefixes,
         test_prefixes=test_prefixes,
         split_export_path=None,  # 不重复导出
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
@@ -1526,6 +1535,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         uv_log_ratio=uv_log_ratio,
         allowed_scenes=allowed_scenes,
         valid_prefixes=valid_prefixes,
+        exclude_prefixes=exclude_prefixes,
         test_prefixes=test_prefixes,
         split_export_path=None,  # 不重复导出
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15

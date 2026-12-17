@@ -806,8 +806,10 @@ def main():
     parser.add_argument("--freeze-backbone", action="store_true", default=False)
     parser.add_argument("--no-pretrained", action="store_true")
     parser.add_argument("--race", choices=["CA", "AS", "SA", "AF"], default=None)
-    parser.add_argument("--split-mode", choices=["legacy", "loso"], default="legacy")
+    parser.add_argument("--split-mode", choices=["legacy", "loso", "loso_strict"], default="legacy")
     parser.add_argument("--fold-model", type=str, default=None)
+    parser.add_argument("--inner-fold", type=str, default=None,
+                        help="7.4: loso_strict 时用于内层验证的训练身份")
     parser.add_argument("--holdout-scene", type=str, default="rs02")
     parser.add_argument("--split", choices=["train", "val", "test"], default="test")
     parser.add_argument("--data-root", type=str, default=None)
@@ -956,6 +958,13 @@ def main():
                 raise SystemExit("--split-mode loso 需要同时给 --fold-model（如 f05 / m09）")
             _apply_loso_overrides(config, args.race, args.fold_model, args.holdout_scene)
             logger.info(f"[loso] race={args.race} holdout={args.fold_model} val_scene={args.holdout_scene}")
+        elif args.split_mode == "loso_strict":
+            if not args.fold_model:
+                raise SystemExit("--split-mode loso_strict 需要同时给 --fold-model（如 f05 / m09）")
+            from predict_p.train import _apply_loso_strict_overrides
+            _apply_loso_strict_overrides(config, args.race, args.fold_model, args.inner_fold)
+            logger.info(f"[loso_strict] race={args.race} holdout={args.fold_model} "
+                        f"inner_val={config.get('LOSO_INNER_FOLD')}")
 
     # Auto-detect checkpoint fusion type (e.g. ablation_concat has concat_mlp keys → needs ABLATION_FUSION_TYPE=concat)
     if args.ablation_fusion_type is None and args.resume:

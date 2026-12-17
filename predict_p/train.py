@@ -209,10 +209,18 @@ def _apply_loso_strict_overrides(config: dict, race: str, fold_model: str,
     # val = 内层训练身份的 1 个场景（rs02），绝不来自留出身份
     valid_prefixes = [f"{inner}rrs02"]
     test_prefixes = [p for p in test_prefixes if p not in valid_prefixes]
+    # 7.4 复核修正：内层验证身份必须**整段排除出训练**（不只是把它的 rs02 放进 val）。
+    # 否则该身份的其余 34 个场景仍在 train → 训练和验证共享同一个身份（审计指出的
+    # "CA 留出 m02 时 train/val 共用 f01"）。EXCLUDE_PREFIXES 让这些前缀不进 train。
+    # 内层验证场景 f"{inner}rrs02" 本身要留给 val（不能放进 exclude，否则 val 被吃成空）
+    exclude_prefixes = [p for p in ([f"{inner}i{s}" for s in i_scenes]
+                                    + [f"{inner}r{s}" for s in r_scenes])
+                        if p not in set(valid_prefixes)]
 
     config["SPLIT_STRATEGY"] = "manual_prefix"
     config["TEST_PREFIXES"] = test_prefixes
     config["VALID_PREFIXES"] = valid_prefixes
+    config["EXCLUDE_PREFIXES"] = exclude_prefixes
     config["TRAIN_IDS"] = rc["model_ids"]
     config["TEST_IDS"] = rc["model_ids"]
 

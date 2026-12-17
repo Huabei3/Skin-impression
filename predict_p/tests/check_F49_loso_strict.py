@@ -87,13 +87,32 @@ def test_E_inner_not_holdout():
         return ("不能等于" in str(e) or "必须" in str(e)), f"ValueError: {str(e)[:40]}"
 
 
+def test_F_three_way_disjoint():
+    """7.4 复核：train / val / test 三方身份互斥（内层验证身份整段排除出 train）。"""
+    cfg = _split_prefixes("CA", "m02")
+    pool = {f"{g}{n}" for n in cfg["TRAIN_IDS"] for g in ("f", "m")}
+    fold = cfg["LOSO_FOLD_MODEL"]
+    inner = cfg["LOSO_INNER_FOLD"]
+    train_ids = set(pool) - {fold} - {inner}     # 训练身份 = 池 - 外层留出 - 内层验证
+    val_ids = {p[:3] for p in cfg["VALID_PREFIXES"]}
+    test_ids = {p[:3] for p in cfg["TEST_PREFIXES"]}
+    excl = {p[:3] for p in cfg["EXCLUDE_PREFIXES"]}
+    excl_pref = set(cfg["EXCLUDE_PREFIXES"])
+    val_pref = set(cfg["VALID_PREFIXES"])
+    ok = (not (train_ids & val_ids)) and (not (train_ids & test_ids)) and (not (val_ids & test_ids)) \
+         and (val_ids == {inner}) and (excl == {inner}) \
+         and (not (excl_pref & val_pref)) and len(excl_pref) == 34   # 35 场景里 rs02 留给 val
+    return ok, f"train∩val={train_ids & val_ids} excl∩val={excl_pref & val_pref} excl={len(excl_pref)}"
+
+
 def main():
     res = []
     for name, fn in (("A 身份两两不相交", test_A_disjoint),
                      ("B train∩test=∅", test_B_train_vs_test),
                      ("C test=35 场景", test_C_test_is_full_holdout),
                      ("D 每身份恰测一次", test_D_each_identity_once),
-                     ("E inner≠fold", test_E_inner_not_holdout)):
+                     ("E inner≠fold", test_E_inner_not_holdout),
+                     ("F 三方身份互斥", test_F_three_way_disjoint)):
         ok, msg = fn()
         res.append(ok)
         print(f"[{name}] {'PASS' if ok else 'FAIL'}  {msg}")
