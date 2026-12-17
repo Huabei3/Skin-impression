@@ -196,6 +196,12 @@ class FacialPreferenceDataset(Dataset):
                             _lab = (float(_row[2]), float(_row[3]), float(_row[4]))
                         except (TypeError, ValueError):
                             continue
+                        # 7.7: (50,0,0) 是缺失占位三元组 → 统一视为缺失（NaN），
+                        #      与 test_only.load_per_attribute_gt 的规则一致；
+                        #      否则多头训练会把占位当真实中心监督（审计 7.7：58,905 条）。
+                        if (abs(_lab[0] - 50.0) < 0.01
+                                and abs(_lab[1]) < 0.01 and abs(_lab[2]) < 0.01):
+                            _lab = (float("nan"),) * 3
                         self._attr_score.setdefault(_name, {})[_attr] = _sc
                         self._attr_lab.setdefault(_name, {})[_attr] = _lab
             logger.info(f"[attr-gt] loaded {len(self._attr_names)} attrs from {_gt_dir}, "
