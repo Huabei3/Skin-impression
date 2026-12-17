@@ -134,7 +134,13 @@ class CrossAttentionFusion(nn.Module):
         )
 
     def _cross_attn(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-        """Multi-head cross-attention: softmax(Q·K^T/√d)·V."""
+        """Multi-head cross-attention: softmax(Q·K^T/√d)·V.
+
+        7.5 诊断：本类的输入是池化后的向量——每个流只有 1 个 token，
+        所以 softmax(Q·K^T/√d) 的键长度恒为 1，权重恒为 1、Q/K 投影梯度恒为 0。
+        本类保留作为「单 token 退化对照」，不代表真实注意力；
+        需要有效注意力的主实验请用 TrueCrossAttentionFusion。
+        """
         B, D = q.shape
         H, d = self.num_heads, self.head_dim
 
