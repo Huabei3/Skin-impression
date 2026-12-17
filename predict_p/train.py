@@ -165,6 +165,71 @@ def _apply_loso_overrides(config: dict, race: str, fold_model: str, holdout_scen
     config["LOSO_FOLD_MODEL"] = tag
 
 
+def _apply_loso_strict_overrides(config: dict, race: str, fold_model: str,
+                                 inner_fold: str = None) -> None:
+    """7.4：严格 LOSO —— 外层留出身份的全部 35 个场景只做 test，不参与选模。
+
+    与旧 _apply_loso_overrides 的区别：
+      - 旧：留出身份的 rs02 作 val（= 用测试身份的标签选 epoch），其余 34 场景测试。
+      - 新（loso_strict）：留出身份的 35 个场景**全部**作 test（1,155 张）；
+        验证集从**训练身份**里取一个内层折（inner_fold 的 rs02 场景，默认自动取第一个
+        训练身份），不碰外层留出身份的标签。
+
+    内层折默认 = 该 race 身份池里除 fold_model 之外的第 1 个身份。
+      CA/AS：5 个内层折；SA/AF：3 个内层折。
+    """
+    import re as _re
+    m = _re.match(r"^([fm])(\d{2})$", str(fold_model).strip().lower())
+    if not m:
+        raise ValueError(f"--fold-model 需形如 f05 / m09，收到: {fold_model}")
+    tag = f"{m.group(1)}{m.group(2)}"
+    rc = _RACE_CONFIG[race]
+    if m.group(2) not in rc["model_ids"]:
+        raise ValueError(f"fold-model {tag} 不属于 race {race}（该 race 编号为 {rc['model_ids']}）")
+
+    # 该 race 的身份池（每个编号有两个性别 f/m）
+    pool = [f"{g}{n}" for n in rc["model_ids"] for g in ("f", "m")]
+    train_ids = [t for t in pool if t != tag]
+    if not train_ids:
+        raise ValueError(f"race {race} 只有 1 个身份，无法做 loso_strict")
+
+    inner = (inner_fold or train_ids[0]).strip().lower()
+    if inner not in train_ids:
+        raise ValueError(f"--inner-fold {inner_fold} 必须是训练身份 {train_ids} 之一（不能等于外层留出 {tag}）")
+    if inner == tag:
+        raise ValueError("--inner-fold 不能等于 --fold-model（会把外层测试身份当验证用）")
+
+    i_scenes = ["h3k", "h4k", "h5k", "h6k", "h7k", "h8k", "hd65",
+                "l3k", "l4k", "l5k", "l6k", "l7k", "l8k", "ld65",
+                "m3k", "m4k", "m5k", "m6k", "m7k", "m8k", "md65"]
+    r_scenes = [f"rs{s:02d}" for s in range(1, 15)]
+
+    # test = 留出身份全部 35 场景（含 rs02，不再从 test 里挪走任何场景）
+    test_prefixes = [f"{tag}i{s}" for s in i_scenes] + [f"{tag}r{s}" for s in r_scenes]
+    # val = 内层训练身份的 1 个场景（rs02），绝不来自留出身份
+    valid_prefixes = [f"{inner}rrs02"]
+    test_prefixes = [p for p in test_prefixes if p not in valid_prefixes]
+
+    config["SPLIT_STRATEGY"] = "manual_prefix"
+    config["TEST_PREFIXES"] = test_prefixes
+    config["VALID_PREFIXES"] = valid_prefixes
+    config["TRAIN_IDS"] = rc["model_ids"]
+    config["TEST_IDS"] = rc["model_ids"]
+
+    model_name = f"predict_p_{race}_{tag}"
+    config["MODEL_NAME"] = model_name
+    output_root = Path(str(config["OUTPUT_ROOT"]))
+    output_dir = output_root / model_name
+    config["OUTPUT_DIR"] = str(output_dir)
+    config["CHECKPOINT_DIR"] = str(output_dir / "checkpoints")
+    config["LOG_DIR"] = str(output_dir / "logs")
+    config["RESULT_DIR"] = str(output_dir / "results")
+    config["SPLIT_EXPORT_PATH"] = str(output_dir / "split_result.xlsx")
+    config["SPLIT_MODE"] = f"loso_strict:{tag}"
+    config["LOSO_FOLD_MODEL"] = tag
+    config["LOSO_INNER_FOLD"] = inner
+
+
 def main() -> None:
     _ensure_repo_on_path()
 
@@ -237,7 +302,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--split-mode",
-        choices=["legacy", "loso"],
+        choices=["legacy", "loso", "loso_strict"],
         default="legacy",
         help="legacy = 原划分（test=mXX 全场景, val=fXX 两场景）；"
              "loso = 身份隔离 leave-one-model-out（需配合 --fold-model）",
@@ -247,6 +312,12 @@ def main() -> None:
         type=str,
         default=None,
         help="--split-mode loso 时指定留出的模特，形如 f05 / m09（不带 i/r）",
+    )
+    parser.add_argument(
+        "--inner-fold",
+        type=str,
+        default=None,
+        help="7.4: --split-mode loso_strict 时，用哪个训练身份做内层验证（默认自动取训练池第一个）",
     )
     parser.add_argument(
         "--holdout-scene",
@@ -548,6 +619,12 @@ def main() -> None:
                 raise SystemExit("--split-mode loso 需要同时给 --fold-model（如 f05 / m09）")
             _apply_loso_overrides(config, args.race, args.fold_model, args.holdout_scene)
             print(f"[loso] race={args.race} holdout={args.fold_model} val_scene={args.holdout_scene}")
+        elif args.split_mode == "loso_strict":
+            if not args.fold_model:
+                raise SystemExit("--split-mode loso_strict 需要同时给 --fold-model（如 f05 / m09）")
+            _apply_loso_strict_overrides(config, args.race, args.fold_model, args.inner_fold)
+            print(f"[loso_strict] race={args.race} holdout={args.fold_model} "
+                  f"inner_val={config.get('LOSO_INNER_FOLD')}")
     # =====================================
 
     # ========== multi-head-loss-mask 组合参数 ==========
