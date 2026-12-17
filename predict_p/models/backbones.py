@@ -165,13 +165,13 @@ class ViTBackbone(nn.Module):
             import timm
         except ImportError:
             raise ImportError("ViT backbone requires timm: pip install timm")
-        self.backbone = timm.create_model("vit_base_patch16_224", pretrained=pretrained, num_classes=0)
-        # 7.1：pretrained=True 必须真的加载到权重（失败即报错），不得静默退化为随机权重。
-        # 记录实际命中缓存的权重文件（能从 timm 的 pretrained_cfg 拿到时）与 state_dict 哈希。
-        self.pretrained_info = _timm_pretrained_info(self.backbone, "vit_base_patch16_224", pretrained)
-        self.pretrained_info["state_dict_sha256"] = state_dict_sha256(self.backbone)
+        self.backbone = timm.create_model("vit_base_patch16_224", pretrained=False, num_classes=0)
+        self.pretrained_info = {"timm_model": "vit_base_patch16_224", "pretrained": bool(pretrained)}
         if pretrained:
-            self.pretrained_info["source"] = "timm/hf cache"
+            # 7.1：pretrained=True 必须真的加载到权重，失败即 raise，不得静默退化成随机权重。
+            # 顺序：① timm 正常路径（在线/缓存完整）→ ② 本地 HF 缓存 safetensors 直读（离线兜底）。
+            self._load_pretrained_weights()
+        self.pretrained_info["state_dict_sha256"] = state_dict_sha256(self.backbone)
         in_features = self.backbone.embed_dim  # 768
         self.out_dim = int(out_dim)
         self.proj = nn.Sequential(
@@ -182,6 +182,41 @@ class ViTBackbone(nn.Module):
         )
         if freeze:
             self.freeze_backbone()
+
+    def _load_pretrained_weights(self) -> None:
+        """7.1：加载 ViT 预训练权重；失败时抛错，不静默降级。"""
+        try:
+            import timm
+            m = timm.create_model("vit_base_patch16_224", pretrained=True, num_classes=0)
+            self.backbone = m
+            self.pretrained_info = _timm_pretrained_info(m, "vit_base_patch16_224", True)
+            self.pretrained_info["source"] = "timm"
+            return
+        except Exception as e:  # noqa: BLE001
+            first_err = e
+        # 离线兜底：从本地 HF 缓存里直接读 safetensors（timm 的 cfg 有时缺失，但权重文件在）
+        try:
+            from safetensors.torch import load_file
+            import glob, os
+            home = os.path.expanduser("~")
+            hf_home = os.environ.get("HF_HOME", os.path.join(home, ".cache/huggingface"))
+            pat = os.path.join(hf_home, "hub", "models--timm--vit_base_patch16_224.augreg2_in21k_ft_in1k", "snapshots", "*", "model.safetensors")
+            files = glob.glob(pat)
+            if not files:
+                raise FileNotFoundError(f"no cached vit_base_patch16_224 safetensors at {pat}")
+            sd = load_file(files[0])
+            missing, unexpected = self.backbone.load_state_dict(sd, strict=False)
+            missing = [k for k in missing if "head" not in k and "classifier" not in k]
+            if missing:
+                raise RuntimeError(f"cached weights missing keys: {missing[:5]}")
+            self.pretrained_info.update({"source": "hf-cache", "file": files[0]})
+            return
+        except Exception as second_err:  # noqa: BLE001
+            raise RuntimeError(
+                "ViT 预训练权重加载失败（7.1 要求：缺权重直接报错，不得静默退化为随机权重）。"
+                f" timm: {type(first_err).__name__}: {first_err}; "
+                f" cache: {type(second_err).__name__}: {second_err}"
+            ) from second_err
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         feats = self.backbone(x)
