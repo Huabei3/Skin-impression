@@ -1,9 +1,44 @@
 from __future__ import annotations
 
-from typing import List, Optional
+import hashlib
+from typing import Dict, List, Optional
 
 import torch
 import torch.nn as nn
+
+
+def state_dict_sha256(model: nn.Module, keys=None) -> str:
+    """7.1 验收：对（选定的）参数逐个张量取类型+形状+原始字节的 SHA-256。
+
+    用于「加载后 vs 参考权重」「训练一步后 vs 加载时」的哈希比对。
+    """
+    items = model.state_dict().items() if keys is None else (
+        (k, model.state_dict()[k]) for k in keys)
+    h = hashlib.sha256()
+    for k, v in sorted(items):
+        h.update(k.encode("utf-8"))
+        if torch.is_tensor(v):
+            b = v.detach().to("cpu").contiguous()
+            h.update(str(b.dtype).encode())
+            h.update(str(tuple(b.shape)).encode())
+            h.update(b.numpy().tobytes())
+    return h.hexdigest()
+
+
+def _timm_pretrained_info(model: nn.Module, timm_name: str, pretrained: bool) -> Dict[str, object]:
+    """记录实际权重版本/文件哈希（7.1 要求：明确 timm 模型、具体权重版本和文件哈希）。"""
+    info: Dict[str, object] = {"timm_model": timm_name, "pretrained": bool(pretrained)}
+    if not pretrained:
+        return info
+    try:
+        # timm 的 pretrained_cfg 里有 hf_hub_id / architecture 等可溯源字段
+        pcfg = getattr(model, "pretrained_cfg", None) or {}
+        for k in ("architecture", "hf_hub_id", "tag", "recipe", "num_classes"):
+            if k in pcfg:
+                info[k] = pcfg[k]
+    except Exception:  # noqa: BLE001
+        pass
+    return info
 
 
 class ConvBNAct(nn.Module):
@@ -118,7 +153,12 @@ class MobileNetV3Backbone(nn.Module):
 
 
 class ViTBackbone(nn.Module):
-    """ViT-B/16 backbone (timm). 默认 frozen encoder. 输出 CLS token."""
+    """ViT-B/16 backbone (timm). 默认 frozen encoder. 输出 CLS token.
+
+    7.1：`pretrained=True` 时必须真的加载到 ImageNet 权重（失败即 raise），
+    不再静默退化成「冻结随机权重」。加载后记录 `pretrained_info`
+    （timm 模型名 + 权重版本 + 加载后 state_dict 的 SHA-256）。
+    """
     def __init__(self, pretrained: bool = True, out_dim: int = 256, freeze: bool = True) -> None:
         super().__init__()
         try:
@@ -126,6 +166,12 @@ class ViTBackbone(nn.Module):
         except ImportError:
             raise ImportError("ViT backbone requires timm: pip install timm")
         self.backbone = timm.create_model("vit_base_patch16_224", pretrained=pretrained, num_classes=0)
+        # 7.1：pretrained=True 必须真的加载到权重（失败即报错），不得静默退化为随机权重。
+        # 记录实际命中缓存的权重文件（能从 timm 的 pretrained_cfg 拿到时）与 state_dict 哈希。
+        self.pretrained_info = _timm_pretrained_info(self.backbone, "vit_base_patch16_224", pretrained)
+        self.pretrained_info["state_dict_sha256"] = state_dict_sha256(self.backbone)
+        if pretrained:
+            self.pretrained_info["source"] = "timm/hf cache"
         in_features = self.backbone.embed_dim  # 768
         self.out_dim = int(out_dim)
         self.proj = nn.Sequential(

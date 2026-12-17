@@ -203,6 +203,15 @@ def main() -> None:
         action="store_true",
         help="Disable torchvision pretrained weights (ignored for simple_cnn)",
     )
+    # 7.1：显式区分「权重来源」与「是否更新编码器」
+    parser.add_argument(
+        "--rgb-weights",
+        choices=["auto", "imagenet", "random"],
+        default="auto",
+        help="7.1: 权重来源。auto=沿用旧规则（resnet50 自动开预训练，其余按 config 默认）；"
+             "imagenet=强制开启预训练（对 ViT/Swin/CLIP 也生效，缺权重即报错）；"
+             "random=强制随机初始化（与 --freeze-backbone 组合即「冻结随机权重」诊断组）。",
+    )
     parser.add_argument(
         "--num-workers",
         type=int,
@@ -499,6 +508,17 @@ def main() -> None:
         if not bool(args.no_pretrained):
             config["MODEL"]["face_stream"]["rgb_pretrained"] = True
             config["MODEL"]["global_stream"]["pretrained"] = True
+    # 7.1: ViT / Swin / CLIP 之前从不打开 pretrained（rgb_pretrained 默认 False），
+    #      于是「冻结」的是随机初始化权重。这里统一按 --rgb-weights 处理。
+    if args.rgb_weights in ("imagenet", "random") and not bool(args.no_pretrained):
+        _want = (args.rgb_weights == "imagenet")
+        _rb = str(args.rgb_backbone or config["MODEL"]["face_stream"].get("rgb_backbone", ""))
+        if _rb != "simple_cnn":
+            config["MODEL"]["face_stream"]["rgb_pretrained"] = _want
+        _gb = str(args.global_backbone or config["MODEL"]["global_stream"].get("backbone", ""))
+        if _gb != "simple_cnn":
+            config["MODEL"]["global_stream"]["pretrained"] = _want
+    config["RGB_WEIGHTS"] = args.rgb_weights
     # ======================================
 
     if "DATALOADER" not in config or not isinstance(config["DATALOADER"], dict):

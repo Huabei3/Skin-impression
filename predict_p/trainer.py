@@ -301,8 +301,41 @@ class Trainer:
             loss_dict["center"] = float(center_loss.item())
         return loss, loss_dict
 
+    def _keep_frozen_backbones_eval(self) -> None:
+        """7.1：冻结的编码器必须保持 eval（防 Dropout / BN 统计在 model.train() 后被改写）。
+
+        注意：判断「是否冻结」要看骨干**本体**（backbone_raw.backbone / stream.backbone），
+        不能看整个 holder——holder 里还挂着可训练的 proj 层，会让 any(requires_grad) 恒为 True。
+        """
+        for mod_name in ("face_stream", "global_stream"):
+            stream = getattr(self.model, mod_name, None)
+            if stream is None:
+                continue
+            branch = getattr(stream, "rgb_branch", None)
+            candidates = []
+            if branch is not None:
+                raw = getattr(branch, "backbone_raw", None)
+                if raw is not None:
+                    candidates.append(getattr(raw, "backbone", raw))
+            gb = getattr(stream, "backbone", None)
+            if gb is not None:
+                candidates.append(gb)
+            for enc in candidates:
+                params = list(enc.parameters())
+                if params and not any(p.requires_grad for p in params):
+                    # 同时把外层 holder 也置 eval（enc 的 training 与 holder 互不传染）
+                    enc.eval()
+                    parent = enc
+                    for _ in range(2):
+                        parent = parent.parent if hasattr(parent, "parent") else parent
+                    # 显式把 holder 本身也 eval，避免只 ev 了内层
+                    holder = getattr(branch, "backbone_raw", None) if branch is not None else None
+                    if holder is not None and not any(p.requires_grad for p in holder.backbone.parameters() if hasattr(holder, "backbone")):
+                        holder.eval()
+
     def train_epoch(self, epoch: int) -> Dict[str, float]:
         self.model.train()
+        self._keep_frozen_backbones_eval()
         total_loss = 0.0
         score_loss_sum = 0.0
         pearson_loss_sum = 0.0
