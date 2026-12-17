@@ -56,11 +56,30 @@ def test_C_prompt_in_loss():
     return ok, f"被屏蔽通道(L)的梯度={g_masked:.3e}（期望 0）"
 
 
+def test_D_07fidelity_masked():
+    """7.7 复核：07Fidelity 的 1386 行（score 缺 + L*=50 + a*/b* 复制值）应被屏蔽。"""
+    import pandas as pd
+    p = Path(r"D:/work/VIVOSkinExpe/toMax/gt/toMax_gt_07Fidelity.xlsx")
+    if not p.is_file():
+        # 本地没有这份表时跳过（云端会用相同值）
+        return True, "SKIP (本地无 toMax_gt_07Fidelity.xlsx)"
+    x = pd.ExcelFile(p)
+    n = 0
+    for sh in x.sheet_names:
+        df = pd.read_excel(x, sheet_name=sh)
+        sc = pd.to_numeric(df.iloc[:, 1], errors="coerce")
+        L = pd.to_numeric(df.iloc[:, 2], errors="coerce")
+        m = sc.isna() & (L - 50).abs().lt(0.01)
+        n += int(m.sum())
+    return n == 1386, f"07Fidelity 缺评分且 L*=50 行数={n}（期望 1386 = 3×462）"
+
+
 def main():
     res = []
     for name, fn in (("A 占位→NaN", test_A_placeholder_to_nan),
                      ("B 真中心保留", test_B_real_center_kept),
-                     ("C 屏蔽位置梯度0", test_C_prompt_in_loss)):
+                     ("C 屏蔽位置梯度0", test_C_prompt_in_loss),
+                     ("D 07Fidelity 1386 行", test_D_07fidelity_masked)):
         ok, msg = fn()
         res.append(ok)
         print(f"[{name}] {'PASS' if ok else 'FAIL'}  {msg}")

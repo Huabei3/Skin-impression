@@ -204,6 +204,12 @@ class FacialPreferenceDataset(Dataset):
                         if (abs(_lab[0] - 50.0) < 0.01
                                 and abs(_lab[1]) < 0.01 and abs(_lab[2]) < 0.01):
                             _lab = (float("nan"),) * 3
+                        # 7.7 复核：07Fidelity 有 1,386 行「score 缺失 + L*=50 + a*/b* 与其他行相同」
+                        #   （f04i/f06i/m06i 各 462 行）——L*=50 是占位，a*/b* 是复制值，
+                        #   不是独立测量的中心。按「明确屏蔽规则」把这三条中心置 NaN。
+                        elif (_attr == "07Fidelity" and not np.isfinite(_sc)
+                              and abs(_lab[0] - 50.0) < 0.01):
+                            _lab = (float("nan"),) * 3
                         self._attr_score.setdefault(_name, {})[_attr] = _sc
                         self._attr_lab.setdefault(_name, {})[_attr] = _lab
             logger.info(f"[attr-gt] loaded {len(self._attr_names)} attrs from {_gt_dir}, "
