@@ -756,11 +756,10 @@ def export_to_xlsx(
     # ===== Legacy aggregate sheets (first attr only, for backward compat) =====
     pred0 = ps[:, 0] if is_multi else ps.flatten()
     tgt0 = np.full(len(metadata), np.nan)
-    if per_attr_gt and is_multi:
+    if per_attr_gt:
+        # 7.3: 单头也必须按图名取真实 GT（旧代码 `tgt0 = pred0` 会让单头 r=1、RMSE=0）
         for i, meta in enumerate(metadata):
             tgt0[i] = per_attr_gt.get(meta["original_name"], {}).get(attrs[0], np.nan)
-    elif not is_multi:
-        tgt0 = pred0  # placeholder, single-head GT not separately tracked here
 
     write_overall_sheet(wb.create_sheet("Overall"),
                         compute_metrics_for_column(pred0, tgt0))
@@ -980,10 +979,10 @@ def main():
     configure(args, config, training=False)
     trainer = Trainer(config)
 
-    # 加载 per-attribute GT（multi-head 时）
+    # 加载 per-attribute GT（multi-head 与单头都要用：7.3 起单头也按图名取真实 GT）
     per_attr_gt = None
     per_attr_lab = None
-    if bool(args.multi_head) and args.data_root:
+    if args.data_root:
         gt_dir = Path(args.data_root) / "gt"
         logger.info(f"Loading per-attribute GT from {gt_dir} ...")
         per_attr_gt, per_attr_lab = load_per_attribute_gt(str(gt_dir))
