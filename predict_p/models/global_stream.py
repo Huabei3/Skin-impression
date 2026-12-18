@@ -75,6 +75,9 @@ class GlobalStream(nn.Module):
             feats = self.backbone.features(x) if hasattr(self.backbone, "features") else None
             if feats is not None:
                 pooled = self._skin_pool(feats, skin_mask)   # (B, C)
+                # 与 SimpleCNNBackbone.forward 一致：pool → proj（不能漏 proj）
+                if hasattr(self.backbone, "proj"):
+                    pooled = self.backbone.proj(pooled)
                 return self.feature_projector(pooled)
         features = self.backbone(x)
         if features.ndim > 2:
