@@ -205,6 +205,13 @@ class Trainer:
         lp = lp.to(self.device, non_blocking=True)
         return torch.nan_to_num(lp, nan=0.0)
 
+    def _get_skin_mask_from_batch(self, batch: Dict) -> Optional[torch.Tensor]:
+        """B2: batch 里的 skin_mask (B,1,H,W) → device；没有则 None（不启用加权池化）。"""
+        sm = batch.get("skin_mask", None)
+        if sm is None:
+            return None
+        return sm.to(self.device, non_blocking=True)
+
     def _get_center_from_batch(self, batch: Dict) -> Optional[torch.Tensor]:
         """A9/A13/A14/A15: 中心 GT (B,3*N)。delta 通道改为 lab_center - lab_values(i_point,:)。"""
         # A13 修正: 每属性各自的 lab_center（toMax_gt_{attr}.xlsx 的 L*a*b*），不再 repeat 同一份
@@ -383,13 +390,15 @@ class Trainer:
 
             if self._lab_center:
                 model_out = self.model(face_rgb, face_uv, global_rgb, stat_features=stat_features,
-                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None)
+                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None,
+                        skin_mask=self._get_skin_mask_from_batch(batch))
                 pred_logits, pred_centers = model_out
                 target_center = self._get_center_from_batch(batch)
                 center_mask = self._get_center_mask_from_batch(batch)
             else:
                 pred_logits = self.model(face_rgb, face_uv, global_rgb, stat_features=stat_features,
-                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None)
+                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None,
+                        skin_mask=self._get_skin_mask_from_batch(batch))
                 pred_centers = None; target_center = None; center_mask = None
 
             pred_logits = torch.nan_to_num(pred_logits, nan=0.0, posinf=1e6, neginf=-1e6)
@@ -464,7 +473,8 @@ class Trainer:
             face_uv = None if str(self.config.get("MODEL_VARIANT", "v1")).lower().strip() == "v3" else batch["face_uv"].to(self.device, non_blocking=True)
 
             model_out = self.model(face_rgb, face_uv, global_rgb, stat_features=stat_features,
-                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None)
+                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None,
+                        skin_mask=self._get_skin_mask_from_batch(batch))
             if self._lab_center:
                 pred_logits = model_out[0]
             else:
@@ -735,7 +745,8 @@ class Trainer:
                 stat_features = stat_features.to(self.device, non_blocking=True)
             face_uv = None if str(self.config.get("MODEL_VARIANT", "v1")).lower().strip() == "v3" else batch["face_uv"].to(self.device, non_blocking=True)
             model_out = self.model(face_rgb, face_uv, global_rgb, stat_features=stat_features,
-                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None)
+                        lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None,
+                        skin_mask=self._get_skin_mask_from_batch(batch))
             # A9/A13/A14/A15: center head 存在时 model 返回 (scores, centers)，这里只取 scores
             pred_logits = model_out[0] if isinstance(model_out, tuple) else model_out
 

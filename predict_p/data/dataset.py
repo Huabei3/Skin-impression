@@ -109,7 +109,8 @@ class FacialPreferenceDataset(Dataset):
                  strict_split: bool = False,
                  nan_handling: str = "loss_mask",
                  image_resize_mode: str = "pad",
-                 mask_root: Optional[str] = None, phase1=None):
+                 mask_root: Optional[str] = None, phase1=None,
+                 _skin_mask_pool: bool = False):
         """
         初始化数据集
         
@@ -151,6 +152,7 @@ class FacialPreferenceDataset(Dataset):
             raise ValueError(f"未知 image_resize_mode: {self.resize_mode}")
         # F37: 场景级皮肤 mask 根目录（{mask_root}/{scene_person}/{scene}.JPG）
         self._mask_root = Path(mask_root or config_mask_root_default())
+        self._skin_mask_pool = bool(_skin_mask_pool)  # B2: 由 create_data_loaders 经 **color 传入
         self.load_uv = bool(load_uv)
         self.uv_is_hist = bool(uv_is_hist)
         self.uv_log_ratio = bool(uv_log_ratio)
@@ -486,6 +488,23 @@ class FacialPreferenceDataset(Dataset):
                     'scene_person': scene_person,
                     'original_name': original_name
                 }
+                # B2: 把场景级 mask 的路径存进 data_item（供 __getitem__ 加载）
+                _mask_p = ""
+                if getattr(self, "_skin_mask_pool", False):
+                    _scene = original_name.rsplit("_", 1)[0] if "_" in original_name else original_name
+                    _scene = re.sub(r"^[fm]\d{2}[ir]", "", _scene) or _scene
+                    for _stem_cand in {_scene, _scene.upper(), _scene.lower()}:
+                        for _ext in (".JPG", ".jpg", ".png", ".PNG"):
+                            for _cand in (self._mask_root / scene_person / f"{_stem_cand}{_ext}",):
+                                if _cand.is_file():
+                                    _mask_p = str(_cand)
+                                    break
+                            if _mask_p:
+                                break
+                        if _mask_p:
+                            break
+                    if _mask_p:
+                        data_item["mask_path"] = _mask_p
                 data_items.append(data_item)
         
         # 数据体检表（只在 train 数据集导出一次，与 split_result.xlsx 同目录）
@@ -1190,6 +1209,14 @@ class FacialPreferenceDataset(Dataset):
             face_rgb_img = Image.open(data_item['face_rgb_path']).convert('RGB')
             global_rgb_img = Image.open(data_item.get('global_rgb_path', data_item['face_rgb_path'])).convert('RGB')
         
+        # B2: 加载场景级皮肤 mask（与 global_rgb 同尺寸），后面跟同样的 resize/flip/rotate
+        skin_mask_img = None
+        if getattr(self, "_skin_mask_pool", False) and data_item.get("mask_path"):
+            try:
+                skin_mask_img = Image.open(data_item["mask_path"]).convert("L")
+            except Exception:
+                skin_mask_img = None
+
         # 训练集：对 face_rgb 和 global_rgb 做完全一致的数据增强
         if self.split == 'train':
             face_input_size = (224, 224)
@@ -1204,9 +1231,13 @@ class FacialPreferenceDataset(Dataset):
             if self.resize_mode == "pad":
                 face_rgb = _resize_keep_aspect(face_rgb_img, face_input_size)
                 global_rgb = _resize_keep_aspect(global_rgb_img, face_input_size)
+                if skin_mask_img is not None:
+                    skin_mask_pil = _resize_keep_aspect(skin_mask_img, face_input_size)
             else:
                 face_rgb = F.resize(face_rgb_img, face_input_size)
                 global_rgb = F.resize(global_rgb_img, face_input_size)
+                if skin_mask_img is not None:
+                    skin_mask_pil = F.resize(skin_mask_img, face_input_size)
             # 随机水平翻转（共同）
             # F15: 翻转概率从 transform 推断（没有 RandomHorizontalFlip ⇒ 不翻转），
             #      旧实现无条件 p=0.5，导致 AUGMENTATION.horizontal_flip 实际无效。
@@ -1214,6 +1245,8 @@ class FacialPreferenceDataset(Dataset):
             if flip_p > 0.0 and torch.rand(1).item() < flip_p:
                 face_rgb = F.hflip(face_rgb)
                 global_rgb = F.hflip(global_rgb)
+                if skin_mask_img is not None:
+                    skin_mask_pil = skin_mask_pil.transpose(Image.FLIP_LEFT_RIGHT)
             # 随机旋转（共同）
             rotation_degree = 10
             if isinstance(self.transform, transforms.Compose):
@@ -1224,6 +1257,8 @@ class FacialPreferenceDataset(Dataset):
             angle = float(torch.empty(1).uniform_(-rotation_degree, rotation_degree).item())
             face_rgb = F.rotate(face_rgb, angle)
             global_rgb = F.rotate(global_rgb, angle)
+            if skin_mask_img is not None:
+                skin_mask_pil = skin_mask_pil.rotate(angle, resample=Image.BILINEAR)
             # 颜色抖动（可选）：仅当 transform 中包含 ColorJitter 时才启用
             cj = None
             if isinstance(self.transform, transforms.Compose):
@@ -1259,6 +1294,8 @@ class FacialPreferenceDataset(Dataset):
             std = [0.229, 0.224, 0.225]
             face_rgb = F.normalize(face_rgb, mean, std)
             global_rgb = F.normalize(global_rgb, mean, std)
+            if skin_mask_img is not None:
+                skin_mask_t = F.to_tensor(skin_mask_pil)   # (1,H,W), [0,1]
         else:
             # 验证/测试集：无随机增强，直接应用相同的 transform
             if self.transform:
@@ -1267,6 +1304,12 @@ class FacialPreferenceDataset(Dataset):
             else:
                 face_rgb = transforms.ToTensor()(face_rgb_img)
                 global_rgb = transforms.ToTensor()(global_rgb_img)
+            if skin_mask_img is not None:
+                gm = transforms.ToTensor()(skin_mask_img)   # (1,H,W)
+                if gm.shape[-2:] != face_rgb.shape[-2:]:
+                    gm = torch.nn.functional.interpolate(gm.unsqueeze(0), size=face_rgb.shape[-2:],
+                                                         mode="bilinear", align_corners=False).squeeze(0)
+                skin_mask_t = gm
         
         face_uv = None
         if self.load_uv:
@@ -1338,6 +1381,8 @@ class FacialPreferenceDataset(Dataset):
             out['stat_features'] = data_item['stat_features']
         if face_uv is not None:
             out['face_uv'] = face_uv
+        if skin_mask_img is not None:
+            out['skin_mask'] = skin_mask_t
         return out
 
 
@@ -1458,6 +1503,8 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
     if config.get('PRIOR_COLOR_ADAPTER', 'none') != 'none':
         from .phase1 import Phase1
         color['phase1'] = Phase1(config['PHASE1_DIR'], config['PRIOR_COLOR_ADAPTER'])
+    if config.get('PRIOR_SKIN_MASK_POOL', False):          # B2
+        color['_skin_mask_pool'] = True
     
     train_dataset = FacialPreferenceDataset(
         **color,

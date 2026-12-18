@@ -147,6 +147,13 @@ class PredictPNetwork(nn.Module):
             from .priors import ColorAdapter
             with torch.random.fork_rng(devices=[]):
                 self.color_adapter = ColorAdapter()
+        # ===== B3: Illuminant FiLM（opt-in）—— 必须在 _initialize_weights 之后建，
+        #       否则 γ=1/β=0 的恒等初始化会被全局重初始化覆盖（与 B1/7.2 同理）
+        self._illum_film_enabled = bool(config.get("PRIOR_ILLUMINANT_FILM", False))
+        if self._illum_film_enabled:
+            from .priors import IlluminantFiLM
+            with torch.random.fork_rng(devices=[]):
+                self.illum_film = IlluminantFiLM(cond_dim=11, feat_dim=int(fusion_dim))
 
     @property
     def is_multi_head(self) -> bool:
@@ -217,6 +224,7 @@ class PredictPNetwork(nn.Module):
         global_rgb: Optional[torch.Tensor] = None,
         stat_features: Optional[torch.Tensor] = None,
         lab_point: Optional[torch.Tensor] = None,          # A13/A14/A15
+        skin_mask: Optional[torch.Tensor] = None,         # B2: (B,1,H,W) 皮肤掩膜
     ) -> torch.Tensor:
         # ── true_cross_attn: token 序列路径 ──
         # 与向量路径完全独立，不影响 gated / cross_attn / face_only 等原有逻辑。
@@ -248,8 +256,15 @@ class PredictPNetwork(nn.Module):
             if self.config.get("ABLATION_FACE_ONLY", False):
                 fused = face_features
             else:
-                global_features = self.global_stream(global_rgb if global_rgb is not None else face_rgb)
+                global_features = self.global_stream(
+                    global_rgb if global_rgb is not None else face_rgb,
+                    skin_mask=skin_mask)
                 fused = self.fusion(face_features, global_features)
+
+        # ===== B3: Illuminant FiLM —— fused = γ⊙fused + β =====
+        if self._illum_film_enabled and stat_features is not None:
+            fused = self.illum_film(fused, stat_features)
+        # ================================================
 
         # ===== Statistical Stream: concat metadata after fusion =====
         if self._stat_enabled and stat_features is not None:

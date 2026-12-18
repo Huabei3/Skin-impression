@@ -25,6 +25,8 @@ class GlobalStream(nn.Module):
             self.backbone = SimpleCNNBackbone(in_channels=3, out_dim=feat_dim)
             self.feature_projector = nn.Identity()
             self.output_dim = feat_dim
+            from .priors import SkinMaskPooling
+            self._skin_pool = SkinMaskPooling(fallback_to_avg=True)   # B2
             return
         if backbone_name == "resnet50":
             net = models.resnet50(pretrained=pretrained)
@@ -62,8 +64,18 @@ class GlobalStream(nn.Module):
             nn.Dropout(0.2),
         )
         self.output_dim = feat_dim
+        # B2: 掩膜加权池化模块（无参数，只在 skin_mask 传入时使用）
+        from .priors import SkinMaskPooling
+        self._skin_pool = SkinMaskPooling(fallback_to_avg=True)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, skin_mask: torch.Tensor | None = None) -> torch.Tensor:
+        """B2：若传了 skin_mask（(B,1,H,W) 或 (B,H,W) 且值为 0/1），
+        用 SkinMaskPooling 对主干特征做掩膜加权池化（替代简单平均），再进投影。"""
+        if skin_mask is not None:
+            feats = self.backbone.features(x) if hasattr(self.backbone, "features") else None
+            if feats is not None:
+                pooled = self._skin_pool(feats, skin_mask)   # (B, C)
+                return self.feature_projector(pooled)
         features = self.backbone(x)
         if features.ndim > 2:
             features = features.view(features.size(0), -1)

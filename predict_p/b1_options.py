@@ -8,9 +8,20 @@ def add_options(parser):
     parser.add_argument('--phase1-dir', help='Directory with measured scenes.csv and both ipv18 LUTs')
     parser.add_argument('--color-residual', action='store_true',
                         help='Optional shared zero-initialized RGB residual on both streams')
+    # ---- B2: Skin-Mask Pooling（掩膜加权池化）----
+    parser.add_argument('--skin-mask-pool', action='store_true', default=False,
+                        help='B2: 用场景级皮肤 mask 对 global 特征做加权池化（默认关）')
+    # ---- B3: Illuminant FiLM（光源条件调制）----
+    parser.add_argument('--illum-film', action='store_true', default=False,
+                        help='B3: 用 11 维 stat_features 对融合特征做 FiLM 调制（默认关）')
 
 
 def configure(args, cfg, *, training):
+    # ---- B2/B3 开关：先记录进 config（不依赖 B1 的 output 约束）----
+    if getattr(args, 'skin_mask_pool', False):
+        cfg['PRIOR_SKIN_MASK_POOL'] = True
+    if getattr(args, 'illum_film', False):
+        cfg['PRIOR_ILLUMINANT_FILM'] = True
     mode = args.color_adapter or 'none'
     if mode == 'none' and args.phase1_dir:
         raise ValueError('--phase1-dir requires --color-adapter cat16 or lut_only')
