@@ -51,7 +51,8 @@ ATTR_TO_CFD = {
     "02Attractiveness": ["Attractive_mean"],
     "03Feminine": ["Feminine_mean"],
     "05Youth": ["Babyfaced_mean"],
-    "04Cooperative": ["Warm_mean", "Trustworthy_mean"],
+    # Warm_mean 在 CFD_norming_data.csv 里整列为空（n=0）→ 只留 Trustworthy_mean
+    "04Cooperative": ["Trustworthy_mean"],
 }
 
 # CFD norming 列 → deepskin 属性（反查）
