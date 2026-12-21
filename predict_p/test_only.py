@@ -224,6 +224,10 @@ def load_per_attribute_gt(gt_dir: str) -> tuple:
                 # (50,0,0) = placeholder → NaN
                 if abs(L-50)<0.01 and abs(a)<0.01 and abs(b)<0.01:
                     L=a=b=np.nan
+                # P0 修正（审计 2026-12-21）：与 dataset.py 一致 —— 07Fidelity 中
+                #   「score 缺失 且 |L*−50|<0.01」的行（1386 行，a*/b* 为复制值）中心也置 NaN。
+                elif attr == "07Fidelity" and not np.isfinite(score) and abs(L - 50.0) < 0.01:
+                    L=a=b=np.nan
                 name_to_lab[name][attr] = (L, a, b)
                 total += 1
         logger.info(f"  [{attr}] {total} scores from {len(xls.sheet_names)} sheets")

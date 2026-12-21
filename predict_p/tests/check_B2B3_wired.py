@@ -82,13 +82,38 @@ def test_E_cli():
     return ok, f"cfg PRIOR_SKIN_MASK_POOL={cfg.get('PRIOR_SKIN_MASK_POOL')} IL={cfg.get('PRIOR_ILLUMINANT_FILM')}"
 
 
+def test_F_b3_alone_uses_stat_and_grad():
+    """审计 P1：B3 只开 --illum-film（不开 stat_stream）也要生效：
+    stat_features 由 dataset 无条件构造（11 维），FiLM 的 gamma/beta 应收到梯度。"""
+    m = create_model(_cfg(PRIOR_ILLUMINANT_FILM=True), model_variant="v3")
+    assert hasattr(m, "illum_film")
+    assert not bool(m.config.get("ABLATION_STAT_STREAM", False)), "B3 测试不该开 stat_stream"
+    torch.manual_seed(0)
+    feat = torch.randn(4, 256)
+    cond = torch.randn(4, 11)
+    # 零初始化（γ=1,β=0）下，第一步 to_gamma/to_beta 权重为 0 → 梯度为 0；
+    # 走一步 SGD 后权重非零，第二步能看到 mlp 梯度非零。
+    opt = torch.optim.SGD(m.illum_film.parameters(), lr=0.1)
+    changed = False
+    for _ in range(2):
+        opt.zero_grad()
+        y = m.illum_film(feat, cond)
+        y.square().mean().backward()
+        opt.step()
+        changed = float((y - feat).abs().max()) > 1e-6
+    g = m.illum_film.mlp[0].weight.grad
+    grad_ok = g is not None and float(g.abs().max()) > 0
+    return grad_ok and changed, f"B3 只开 illum-film: 输出改变={changed} 梯度非零={grad_ok}"
+
+
 def main():
     res = []
     for name, fn in (("A 默认关闭", test_A_default_off),
                      ("B B2 skin mask", test_B_skin_mask_pool),
                      ("C B3 illum film", test_C_illum_film_identity),
                      ("D 两者同开", test_D_both),
-                     ("E CLI 解析", test_E_cli)):
+                     ("E CLI 解析", test_E_cli),
+                     ("F B3 单开(不依赖stat)", test_F_b3_alone_uses_stat_and_grad)):
         ok, msg = fn()
         res.append(ok)
         print(f"[{name}] {'PASS' if ok else 'FAIL'}  {msg}")

@@ -137,10 +137,20 @@ def main() -> None:
     df_norm = pd.read_csv(a.norming)
     df_norm["_target"] = df_norm["Target"].map(_norm_target)
 
-    # merge（按 target key）
+    # P0 修正（审计 2026-12-21）：
+    #  - 先只取「中性 -N」的预测（表情多的身份会让权重更大）
+    #  - 一身份一条（去重）+ 与 norming 一对一合并
+    if "图片名" in df_pred.columns:
+        df_pred = df_pred[df_pred["图片名"].astype(str).str.endswith("-N")].copy()
+    n_pred_before = len(df_pred)
+    df_pred = df_pred.drop_duplicates(subset=["_target"], keep="first")
+    df_norm = df_norm.drop_duplicates(subset=["_target"], keep="first")
+    n_nations = df_pred["_nation"].nunique() if "_nation" in df_pred.columns else 0
+
     merged = df_pred.merge(df_norm[["_target"] + [c for c in df_norm.columns if c.endswith("_mean")]],
-                           on="_target", how="left")
-    print(f"[data] pred={len(df_pred)} norming={len(df_norm)} merged={len(merged)} "
+                           on="_target", how="left", validate="one_to_one")
+    print(f"[data] pred(-N)={len(df_pred)}/{n_pred_before} unique_targets={len(df_pred)} "
+          f"norming={len(df_norm)} merged={len(merged)} "
           f"matched={int(merged['Attractive_mean'].notna().sum())}")
 
     rows = []

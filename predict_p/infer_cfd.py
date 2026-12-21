@@ -306,7 +306,7 @@ def main() -> None:
     ap.add_argument("--lab-point-mode", default="face-mean", choices=["face-mean", "zero"])
     ap.add_argument("--rgb-backbone", default="simple_cnn")
     ap.add_argument("--global-backbone", default="simple_cnn")
-    ap.add_argument("--output-root", default="/root/autodl-tmp/deepskin/predict_p/output_cfd")
+    ap.add_argument("--output-root", default="/root/autodl-tmp/deepskin_module/predict_p/output_cfd")
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--num-workers", type=int, default=8)
     ap.add_argument("--expr", default=None)
@@ -339,10 +339,17 @@ def main() -> None:
     # ---------------- config / model
     attrs = list(ALL_ATTRIBUTES) if str(a.attributes).lower() == "all" else \
         [s.strip() for s in str(a.attributes).split(",") if s.strip()]
+    # ---- P0 修正（审计 2026-12-21）：从 checkpoint 的 config 恢复结构，
+    #      不再强制开中心头；按 checkpoint 实际有哪些参数决定开关；严格加载。
+    state = torch.load(str(ckpt), map_location="cpu")
+    sd = state.get("model_state_dict", state)
+    ck_cfg = state.get("config", {}) or {}
+
+    # 1) 从 checkpoint 的 config 恢复结构（缺失字段回退默认）
     cfg = Config.get_config_dict()
     cfg.update({
         "MODEL_VARIANT": a.model_variant, "MULTI_HEAD": True,
-        "ATTRIBUTE_HEAD_NAMES": attrs, "ABLATION_LAB_CENTER": True,
+        "ATTRIBUTE_HEAD_NAMES": attrs,
         "ABLATION_LAB_VEC": bool(a.ablation_lab_vec),
         "ABLATION_DELTA_LAB": bool(a.ablation_delta_lab),
         "LAB_DELTA_CHANNELS": str(a.lab_delta_channels).lower(),
@@ -354,18 +361,45 @@ def main() -> None:
         cfg["MODEL"]["face_stream"]["rgb_pretrained"] = False
     if a.global_backbone == "simple_cnn":
         cfg["MODEL"]["global_stream"]["pretrained"] = False
+    # 从 checkpoint config 恢复（这些决定结构，不恢复会 strict 加载失败）
+    for k in ("ABLATION_LAB_CENTER", "ABLATION_LAB_VEC", "ABLATION_DELTA_LAB",
+              "ABLATION_FACE_ONLY", "ABLATION_FUSION_TYPE", "ABLATION_STAT_STREAM",
+              "LAB_DELTA_CHANNELS", "PRIOR_COLOR_ADAPTER", "PRIOR_COLOR_RESIDUAL",
+              "PRIOR_SKIN_MASK_POOL", "PRIOR_ILLUMINANT_FILM"):
+        if k in ck_cfg:
+            cfg[k] = ck_cfg[k]
+    # 关键：中心头是否启用由 checkpoint 的实际参数决定（旧代码强制 ABLATION_LAB_CENTER=True
+    # → 七组（无 center_heads）全在严格加载时失败）
+    has_centers = any(k.startswith("center_heads.") for k in sd.keys())
+    cfg["ABLATION_LAB_CENTER"] = bool(has_centers)
+    # P0 修正（审计 2026-12-21）：stat_stream 的 11 维条件（族裔 one-hot + 场景 CCT/照度常量）
+    # 在 CFD 上没有同定义来源（CFD 只有 Target/Race/Gender/Age，无场景），
+    # 不能用 None 凑（那样 stat_stream 分支不生效、与训练不一致）→ 直接排除并提示。
+    if any(k.startswith("stat_stream.") for k in sd.keys()) or bool(ck_cfg.get("ABLATION_STAT_STREAM", False)):
+        raise SystemExit(
+            "该 checkpoint 启用了 ABLATION_STAT_STREAM（11 维 stat_features），"
+            "但 CFD 没有同定义的条件来源（无场景/照明）→ 拒绝对 CFD 推理。"
+            "若要评估，请在 CFD 侧构造同义条件或改用不带 stat_stream 的 ckpt。")
+    if has_centers:
+        cfg["ABLATION_LAB_VEC"] = bool(ck_cfg.get("ABLATION_LAB_VEC", a.ablation_lab_vec))
+        cfg["ABLATION_DELTA_LAB"] = bool(ck_cfg.get("ABLATION_DELTA_LAB", a.ablation_delta_lab))
+        cfg["LAB_DELTA_CHANNELS"] = str(ck_cfg.get("LAB_DELTA_CHANNELS", a.lab_delta_channels)).lower()
+    # stat stream / face_only / fusion / backbones 也按 checkpoint 恢复
+    if "stat_stream" not in sd and not any(k.startswith("stat_stream.") for k in sd.keys()):
+        cfg["ABLATION_STAT_STREAM"] = bool(ck_cfg.get("ABLATION_STAT_STREAM", False))
+    for k in ("FACE_INPUT_SIZE", "MODEL_VARIANT"):
+        if k in ck_cfg:
+            cfg[k] = ck_cfg[k]
     _apply_model_variant_overrides(cfg)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = N.create_model(cfg, model_variant=a.model_variant).to(device)
-    state = torch.load(str(ckpt), map_location="cpu")
+    model = N.create_model(cfg, model_variant=str(cfg.get("MODEL_VARIANT", a.model_variant))).to(device)
     from predict_p.b1_options import require_match
     require_match(cfg, state)
-    sd = state.get("model_state_dict", state)
     missing, unexpected = model.load_state_dict(sd, strict=False)
     missing = [k for k in missing if not k.startswith("criterion")]
     print(f"[ckpt] {ckpt.parent.parent.name}  epoch={state.get('epoch')}  "
-          f"missing={len(missing)} unexpected={len(unexpected)}")
+          f"missing={len(missing)} unexpected={len(unexpected)}  has_centers={has_centers}")
     if missing or unexpected:
         print("  missing[:6]   :", missing[:6])
         print("  unexpected[:6]:", unexpected[:6])
@@ -381,8 +415,17 @@ def main() -> None:
     tag = a.cfd_nations or "ALL"
     print(f"[data] {tag} -> predict_p_{a.race_ckpt}  可用 {len(samples)} 张（缺失 {n_miss}）")
 
-    tf = T.Compose([T.Resize(tuple(cfg["FACE_INPUT_SIZE"])), T.ToTensor(),
-                    T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
+    # P0 修正：预处理与训练一致 —— 训练是 pad（等比缩放+补边，ResizeKeepAspect），
+    # 旧代码这里用 T.Resize 强制拉伸，与训练不对齐。
+    from predict_p.data.dataset import _resize_keep_aspect
+    _sz = tuple(cfg["FACE_INPUT_SIZE"])
+    _resize_mode = str(cfg.get("IMAGE_RESIZE_MODE", "pad")).lower().strip()
+    if _resize_mode == "pad":
+        tf = T.Compose([T.Lambda(lambda im: _resize_keep_aspect(im, _sz)), T.ToTensor(),
+                        T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
+    else:
+        tf = T.Compose([T.Resize(_sz), T.ToTensor(),
+                        T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
     loader = DataLoader(CFDDataset(samples, tf, a.lab_point_mode), batch_size=a.batch_size,
                         shuffle=False, num_workers=a.num_workers, pin_memory=True,
                         collate_fn=collate_drop_none)
