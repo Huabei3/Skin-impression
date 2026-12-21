@@ -397,7 +397,8 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
 
             with scaler_ctx:
                 model_out = trainer.model(face_rgb, face_uv, global_rgb,
-                                          stat_features=stat_features, lab_point=lab_point)
+                                          stat_features=stat_features, lab_point=lab_point,
+                                          skin_mask=batch.get("skin_mask", None))
 
             # A9: handle tuple (scores, centers)
             if isinstance(model_out, tuple):

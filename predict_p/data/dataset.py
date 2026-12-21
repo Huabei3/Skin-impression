@@ -26,17 +26,22 @@ def _resize_keep_aspect(img: "Image.Image", size) -> "Image.Image":
     旧实现 `F.resize(img, (224,224))` / `transforms.Resize((224,224))` 是**非等比**拉伸，
     4:3 / 16:9 的原图会被压扁，且 face 流与 global 流各按自己的比例变形（形变幅度不同），
     直接污染"肤色面积占比"这类与任务强相关的线索。
+
+    P0 修正（审计 2026-12-21）：画布颜色必须按原图 mode 决定 —— 旧代码固定 `"RGB"`，
+    灰度 mask（mode "L"）会被转成 3 通道，池化时 batch 维 256 vs 3 报错。
     """
     W, H = int(size[1]), int(size[0])          # PIL 用 (w, h)
     iw, ih = img.size
+    mode = img.mode
     if iw <= 0 or ih <= 0:
-        return Image.new("RGB", (W, H), (0, 0, 0))
+        return Image.new(mode, (W, H), 0)
     scale = min(W / iw, H / ih)
     nw, nh = max(1, int(round(iw * scale))), max(1, int(round(ih * scale)))
-    resized = img.resize((nw, nh), Image.BICUBIC)
+    resample = Image.BICUBIC if mode in ("RGB", "L") else Image.NEAREST
+    resized = img.resize((nw, nh), resample)
     if (nw, nh) == (W, H):
         return resized
-    canvas = Image.new("RGB", (W, H), (0, 0, 0))
+    canvas = Image.new(mode, (W, H), 0)
     canvas.paste(resized, ((W - nw) // 2, (H - nh) // 2))
     return canvas
 
@@ -1298,6 +1303,8 @@ class FacialPreferenceDataset(Dataset):
                 skin_mask_t = F.to_tensor(skin_mask_pil)   # (1,H,W), [0,1]
         else:
             # 验证/测试集：无随机增强，直接应用相同的 transform
+            # P0 修正：mask 必须与图像走**同一套几何**（pad 模式=等比补边，stretch=直接拉伸），
+            # 旧代码用 interpolate 直接缩放到 224，与 pad 模式不对齐。
             if self.transform:
                 face_rgb = self.transform(face_rgb_img)
                 global_rgb = self.transform(global_rgb_img)
@@ -1305,11 +1312,17 @@ class FacialPreferenceDataset(Dataset):
                 face_rgb = transforms.ToTensor()(face_rgb_img)
                 global_rgb = transforms.ToTensor()(global_rgb_img)
             if skin_mask_img is not None:
-                gm = transforms.ToTensor()(skin_mask_img)   # (1,H,W)
-                if gm.shape[-2:] != face_rgb.shape[-2:]:
-                    gm = torch.nn.functional.interpolate(gm.unsqueeze(0), size=face_rgb.shape[-2:],
-                                                         mode="bilinear", align_corners=False).squeeze(0)
-                skin_mask_t = gm
+                target_size = tuple(face_rgb.shape[-2:])   # (H, W)
+                if self.resize_mode == "pad":
+                    gm_img = _resize_keep_aspect(skin_mask_img, target_size)
+                else:
+                    gm_img = F.resize(skin_mask_img, target_size)
+                skin_mask_t = F.to_tensor(gm_img)   # (1,H,W)
+                if skin_mask_t.shape[-2:] != target_size:
+                    skin_mask_t = torch.nn.functional.interpolate(
+                        skin_mask_t.unsqueeze(0), size=target_size,
+                        mode="bilinear", align_corners=False).squeeze(0)
+
         
         face_uv = None
         if self.load_uv:
@@ -1381,8 +1394,15 @@ class FacialPreferenceDataset(Dataset):
             out['stat_features'] = data_item['stat_features']
         if face_uv is not None:
             out['face_uv'] = face_uv
-        if skin_mask_img is not None:
-            out['skin_mask'] = skin_mask_t
+        # P0 修正（审计 2026-12-21）：开启 B2 时**恒定返回** skin_mask 键，避免混批
+        # （有 mask 的样本有键、缺 mask 的样本没键 → collate 报错 / 样本被丢）。
+        # 缺失/读取失败的样本用「全 1 mask」（= 平均池化，等价于未启用 B2），并计数。
+        if getattr(self, "_skin_mask_pool", False):
+            if skin_mask_img is not None:
+                out['skin_mask'] = skin_mask_t
+            else:
+                out['skin_mask'] = torch.ones_like(face_rgb[:1])   # (1,H,W) 全 1
+                self._skin_mask_missing = getattr(self, "_skin_mask_missing", 0) + 1
         return out
 
 
