@@ -53,12 +53,14 @@ def configure(args, cfg, *, training):
 
 
 def signature(cfg):
+    # B2/B3 也纳入签名（审计 2026-12-21：原签名只看 B1，B2/B3 配置错配查不出来）
     return (cfg.get('PRIOR_COLOR_ADAPTER','none'), cfg.get('PRIOR_COLOR_RESIDUAL',False),
-            cfg.get('B1_SHA'))
+            cfg.get('B1_SHA'), bool(cfg.get('PRIOR_SKIN_MASK_POOL', False)),
+            bool(cfg.get('PRIOR_ILLUMINANT_FILM', False)))
 
 
 def require_match(cfg, checkpoint):
     current, saved = signature(cfg), signature(checkpoint.get('config', {}))
     if current != saved:
         raise ValueError(f'B1 preprocessing mismatch: requested {current}, saved {saved}')
-    return current != ('none', False, None)
+    return current != ('none', False, None, False, False)
