@@ -1,0 +1,11 @@
+_local/
+__pycache__/
+.pytest_cache/
+*.mat
+*.pth
+*.xlsx
+*.csv
+*.jpg
+*.png
+predict_p/output*/
+*.pyc
