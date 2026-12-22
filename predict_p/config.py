@@ -37,6 +37,12 @@ class Config:
     TEST_RATIO = 0.15
     RANDOM_SEED = 666
     SPLIT_STRATEGY = "stable_by_id_hash"
+    # F03: True 时，样本级划分（stable_by_id_hash / legacy / by_original_prefix）
+    # 会直接 raise，防止"忘写 --race"导致静默身份泄漏。
+    STRICT_SPLIT = False
+    # F08: 多 head 但 target 只有 1 列时，默认报错（防止"10 个 head 学同一个标签"）。
+    # 只有在确实想共享同一标签时才置 True。
+    ALLOW_SHARED_TARGET = False
     TEST_SPLIT_SOURCE = "subset"
     # manual_prefix 策略专用：手动指定进入 val/test 的 original_name 前缀列表
     # 前缀格式：从 original_name（如 f08rrs02_01）去掉末尾 _数字 后缀，即 f08rrs02
@@ -57,6 +63,10 @@ class Config:
 
     # ==================== Model ====================
     FACE_INPUT_SIZE = (224, 224)
+    # F07: 图像缩放方式。"pad" = 等比缩放后黑色填充（保持长宽比，默认）；
+    #      "stretch" = 旧行为（直接拉伸到 224×224，会压扁 4:3 / 16:9 的原图）。
+    #      复现 2026-12-03 之前的历史数字时必须显式设为 "stretch"。
+    IMAGE_RESIZE_MODE = "pad"
 
     MODEL = {
         "face_stream": {
@@ -126,6 +136,11 @@ class Config:
         "label_smoothing": 0.01,
         "extreme_weighting": {"enabled": True, "lambda": 2.0, "gamma": 2.0},
         "pearson_weight": 3,
+        # F24: Pearson 项参与所需的最小有效样本数（低于此值跳过该项，避免小 batch/低覆盖 head 的 r 爆炸）
+        "pearson_min_samples": 8,
+        # F11: GT 标度。"auto" = 旧启发式（本列 max>1.5 时 ÷10）；给 10 表示 GT 是 0–10 分制。
+        #      云端实测 10 个 toMax_gt_*.xlsx 均为 0–1，故保持 "auto" 行为不变。
+        "label_scale": "auto",
     }
 
     # ==================== Device/Logging ====================

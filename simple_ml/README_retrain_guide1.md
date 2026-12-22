@@ -54,8 +54,8 @@ for RACE in SA CA AS AF; do
 done
 
 
-云实例指令：ssh -p 36632 root@connect.westc.seetacloud.com
-密码：VULYLA/HdU6r
+云实例指令：ssh -p PORT user@HOST
+请通过实例控制台获取登录信息。
 项目：deepskin
 我想要测试：
 人脸分支与全局分支（采用轻量级CNN骨干）参数量约[]。门控加权融合模块额外参数量约[]。10个多属性预测头各由三层MLP组成参数量约[]。完整模型的可训练参数量约为[]。
@@ -228,9 +228,9 @@ resume_train "full_v1_loss_mask" "v1" "--rgb-backbone simple_cnn --global-backbo
 
 新的：
 inst2：
-inst3：指令ssh -p 25543 root@connect.westc.seetacloud.com密码aVNDqobDUhCx
-inst4：指令ssh -p 43098 root@connect.weste.seetacloud.com密码C4lhu1bF80MH
-inst5：指令ssh -p 32567 root@connect.westc.seetacloud.com密码cIVCU3dIzcLt
+请通过实例控制台获取登录信息。
+请通过实例控制台获取登录信息。
+请通过实例控制台获取登录信息。
 
 
 

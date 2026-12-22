@@ -41,6 +41,35 @@ def _summary_stats(values: np.ndarray) -> Dict[str, float]:
     }
 
 
+def _rankdata(v: np.ndarray) -> np.ndarray:
+    """平均秩（ties 取平均），不依赖 scipy。"""
+    order = np.argsort(v, kind="mergesort")
+    ranks = np.empty(v.size, dtype=float)
+    ranks[order] = np.arange(1, v.size + 1, dtype=float)
+    # 处理并列
+    sv = v[order]
+    i = 0
+    while i < sv.size:
+        j = i
+        while j + 1 < sv.size and sv[j + 1] == sv[i]:
+            j += 1
+        if j > i:
+            ranks[order[i:j + 1]] = (i + j) / 2.0 + 1.0
+        i = j + 1
+    return ranks
+
+
+def _spearman(x: np.ndarray, y: np.ndarray) -> float:
+    """Spearman 秩相关 = 秩上的 Pearson。F12。"""
+    if x.size < 2:
+        return float("nan")
+    rx, ry = _rankdata(x), _rankdata(y)
+    sx, sy = rx.std(), ry.std()
+    if sx == 0 or sy == 0:
+        return float("nan")
+    return float(np.mean((rx - rx.mean()) * (ry - ry.mean())) / (sx * sy))
+
+
 def evaluate_scores(pred_scores: np.ndarray, target_scores: np.ndarray) -> Dict[str, float]:
     ps = np.asarray(pred_scores, dtype=float).reshape(-1)
     ts = np.asarray(target_scores, dtype=float).reshape(-1)
@@ -58,6 +87,8 @@ def evaluate_scores(pred_scores: np.ndarray, target_scores: np.ndarray) -> Dict[
             "r2": float("nan"),
             "pearson": float("nan"),
             "pearson_r": float("nan"),
+            "spearman": float("nan"),
+            "spearman_r": float("nan"),
             "p_error_mean": float("nan"),
             "p_error_median": float("nan"),
             "p_error_trimean": float("nan"),
@@ -73,6 +104,7 @@ def evaluate_scores(pred_scores: np.ndarray, target_scores: np.ndarray) -> Dict[
     denom = float(np.sum((ts - float(np.mean(ts))) ** 2))
     r2 = float("nan") if denom == 0 else float(1.0 - float(np.sum((ps - ts) ** 2)) / denom)
     pearson = float(np.corrcoef(ps, ts)[0, 1]) if ps.size > 1 else float("nan")
+    spearman = _spearman(ps, ts)          # F12: ICME 惯例报表是 PLCC + SRCC
 
     s = _summary_stats(abs_err)
     return {
@@ -81,6 +113,8 @@ def evaluate_scores(pred_scores: np.ndarray, target_scores: np.ndarray) -> Dict[
         "r2": r2,
         "pearson": pearson,
         "pearson_r": pearson,
+        "spearman": spearman,
+        "spearman_r": spearman,
         "p_error_mean": s["mean"],
         "p_error_median": s["median"],
         "p_error_trimean": s["trimean"],

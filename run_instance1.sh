@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================
 # instance1 (RTX 4090, 48GB) — Baseline Full V3 (multi-head)
-# ssh -p 17461 root@connect.westb.seetacloud.com
+# ssh -p PORT user@HOST
 # ============================================================
 set -e
 cd /root/autodl-tmp/deepskin

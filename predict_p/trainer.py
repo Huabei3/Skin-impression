@@ -46,6 +46,14 @@ class Trainer:
         # 多 head 标记
         self._multi_head = bool(self.config.get("MULTI_HEAD", False)) and self.model.is_multi_head
         self._attribute_names = list(self.model.attribute_names) if self._multi_head else []
+        # F30: 从 dataset 取「本 split 内每个 head 的有效样本数」，用于标记死 head
+        self.head_coverage = dict(getattr(self.train_loader.dataset, "head_coverage", {}) or {})
+        self.untrained_heads = list(getattr(self.train_loader.dataset, "untrained_heads", []) or [])
+        if self.untrained_heads:
+            logger.warning(
+                "[dead-head] 本 race 的 train split 里这些 head 无有效标签，不会被训练："
+                f"{self.untrained_heads}（test 指标应记为 N/A）"
+            )
         # Statistical Stream
         self._stat_enabled = bool(self.config.get("ABLATION_STAT_STREAM", False))
         # A9: Lab center regression
@@ -79,8 +87,12 @@ class Trainer:
             self.writer = SummaryWriter(log_dir=str(self.config["LOG_DIR"]))
 
         self.best_val_loss = float("inf")
+        # F02: 择优判据改为 val_Pearson_r（01Preference head）；val_loss 仅作记录
+        self.best_val_r = -float("inf")
         self.patience_counter = 0
         self.start_epoch = 0
+        # F31: 统计被跳过的非有限 loss batch 数（跳过发生在 backward 之前）
+        self.nonfinite_batches = 0
 
         # --- resume ---
         if self.resume_path is not None:
@@ -149,9 +161,25 @@ class Trainer:
         # 训练状态
         self.start_epoch = int(ckpt.get("epoch", -1)) + 1
         self.best_val_loss = float(ckpt.get("metrics", {}).get("val_loss", float("inf")))
-        self.patience_counter = 0  # resume 时重置 patience
+        # F02: 同时恢复 best_val_r，避免 resume 后把第一个 epoch 误判为 best
+        self.best_val_r = float(ckpt.get("metrics", {}).get(
+            "pearson_r", ckpt.get("best_val_r", -float("inf"))))
+        # F39: patience 必须恢复，不能归零。
+        # 归零会让"中断后续训"比"不中断"多训 patience 个 epoch，改变该折的训练预算，
+        # 使同一折两次运行结果不可比，论文里 patience=100 的说法也不再成立。
+        # 旧 ckpt（F39 之前）没有该字段，退回 0 并明确告警，提醒该折预算已失真。
+        if "patience_counter" in ckpt:
+            self.patience_counter = int(ckpt["patience_counter"])
+        else:
+            self.patience_counter = 0
+            logger.warning(
+                "  [F39] checkpoint 未记录 patience_counter（F39 之前保存的权重），"
+                "本次续训的早停预算会偏长；若非必要请从头训练该折。"
+            )
 
-        logger.info(f"  Resuming from epoch {self.start_epoch} (best_val_loss={self.best_val_loss:.4f})")
+        logger.info(f"  Resuming from epoch {self.start_epoch} "
+                    f"(best_val_r={self.best_val_r:.4f}, best_val_loss={self.best_val_loss:.4f}, "
+                    f"patience_counter={self.patience_counter})")
 
     @staticmethod
     def _maybe_normalize_target_score(target_score: torch.Tensor) -> torch.Tensor:
@@ -310,6 +338,14 @@ class Trainer:
             if self.scaler:
                 with autocast():
                     loss, loss_dict = self._compute_loss(pred_logits, target_score, attr_mask, pred_centers, target_center, center_mask)
+                # F31: 必须在 backward 之前判断。旧顺序是先 backward 再 continue，
+                # NaN/Inf 梯度已经写进参数，continue 只是跳过了记账。
+                if not torch.isfinite(loss):
+                    self.nonfinite_batches += 1
+                    logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
+                    self.optimizer.zero_grad(set_to_none=True)
+                    self._drop_optimizer_state_if_nonfinite()
+                    continue
                 self.scaler.scale(loss).backward()
                 self.scaler.unscale_(self.optimizer)
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), float(self.config["TRAINING"].get("gradient_clip", 1.0)))
@@ -317,12 +353,16 @@ class Trainer:
                 self.scaler.update()
             else:
                 loss, loss_dict = self._compute_loss(pred_logits, target_score, attr_mask, pred_centers, target_center, center_mask)
+                # F31: 同上，先判再 backward
+                if not torch.isfinite(loss):
+                    self.nonfinite_batches += 1
+                    logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
+                    self.optimizer.zero_grad(set_to_none=True)
+                    self._drop_optimizer_state_if_nonfinite()
+                    continue
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), float(self.config["TRAINING"].get("gradient_clip", 1.0)))
                 self.optimizer.step()
-
-            if not torch.isfinite(loss):
-                continue
 
             total_loss += float(loss.item())
             score_loss_sum += float(loss_dict.get("score", 0.0))
@@ -371,7 +411,11 @@ class Trainer:
             else:
                 pred_logits = model_out
             pred_logits = torch.nan_to_num(pred_logits, nan=0.0, posinf=1e6, neginf=-1e6)
-            loss, _ = self.criterion(pred_logits, target_score)
+            # F02: 验证损失也必须带 mask，否则未测属性的 0.0 目标会把 val_loss 打脏
+            val_attr_mask = batch.get("attribute_mask", None)
+            if val_attr_mask is not None:
+                val_attr_mask = val_attr_mask.to(self.device, non_blocking=True)
+            loss, _ = self.criterion(pred_logits, target_score, val_attr_mask)
             if torch.isfinite(loss):
                 losses.append(float(loss.item()))
 
@@ -395,10 +439,25 @@ class Trainer:
         metrics["val_loss"] = float(np.mean(losses))
         return metrics
 
+    def _is_improved(self, val_m: Dict[str, float]) -> bool:
+        """F02: 择优判据 = val_Pearson_r（01Preference head）。
+
+        旧实现用 `val_loss`，而 `val_loss = score_loss + pearson_weight·(1-r)`，
+        量级被 3(1-r) 主导，等于"隐式按 r 选模"且被未测属性的 0.0 目标污染。
+        没有可用的 r（val 集为空 / 只有 1 个样本）时判为"未改进"。
+        """
+        cur_r = float(val_m.get("pearson_r", float("nan")))
+        return bool(np.isfinite(cur_r)) and cur_r > self.best_val_r
+
     def train(self) -> None:
         num_epochs = int(self.config["TRAINING"].get("num_epochs", 1))
         patience = int(self.config["TRAINING"].get("early_stopping_patience", 20))
         interval = int(self.config["TRAINING"].get("checkpoint_interval", 100))
+
+        # F39: 若 start_epoch >= num_epochs（例如 resume 时已达上限），循环不执行，
+        # 这两个变量必须先有定义，否则写 DONE 标记时会 UnboundLocalError。
+        epoch = self.start_epoch - 1
+        early_stopped = False
 
         for epoch in range(self.start_epoch, num_epochs):
             train_m = self.train_epoch(epoch)
@@ -407,7 +466,9 @@ class Trainer:
             logger.info(
                 f"Epoch {epoch+1}/{num_epochs} "
                 f"train_loss={train_m['loss']:.4f} val_loss={val_m['val_loss']:.4f} "
-                f"mae={val_m.get('mae', float('nan')):.4f} pearson={val_m.get('pearson', float('nan')):.4f}"
+                f"mae={val_m.get('mae', float('nan')):.4f} "
+                f"val_r={val_m.get('pearson_r', float('nan')):.4f} "
+                f"best_val_r={self.best_val_r:.4f}"
             )
 
             if self.writer:
@@ -415,14 +476,15 @@ class Trainer:
                 self.writer.add_scalar("Val/Loss", val_m["val_loss"], epoch)
                 if "mae" in val_m:
                     self.writer.add_scalar("Val/MAE", val_m["mae"], epoch)
-                if "pearson" in val_m:
-                    self.writer.add_scalar("Val/Pearson", val_m["pearson"], epoch)
+                if "pearson_r" in val_m:
+                    self.writer.add_scalar("Val/Pearson", val_m["pearson_r"], epoch)
 
-            improved = val_m["val_loss"] < self.best_val_loss
+            improved = self._is_improved(val_m)
             if improved:
-                self.best_val_loss = val_m["val_loss"]
+                self.best_val_r = float(val_m["pearson_r"])
+                self.best_val_loss = float(val_m["val_loss"])   # 仅记录，不再当判据
                 self.patience_counter = 0
-                self._save_best(epoch, val_m)
+                self._save_best(epoch, {**val_m, "selected_by": "val_pearson_r"})
             else:
                 self.patience_counter += 1
 
@@ -431,10 +493,104 @@ class Trainer:
 
             if self.patience_counter >= patience:
                 logger.info("Early stopping triggered.")
+                early_stopped = True
                 break
 
         if self.writer:
             self.writer.close()
+
+        # F39: 训练结束写完成标记。
+        # 只看 best_model.pth 是否存在无法区分「训完」与「训到一半崩了」——
+        # 训练过程中每个 val_r 提升的 epoch 都会覆盖 best_model.pth。
+        # 这个文件是唯一可靠的"本折已完成"信号，供给 run_loso*.sh 判断 SKIP / RESUME。
+        self._write_done_marker(
+            last_epoch=epoch,
+            num_epochs=num_epochs,
+            early_stopped=early_stopped,
+            patience=patience,
+        )
+
+    def _drop_optimizer_state_if_nonfinite(self) -> None:
+        """F40: 跳过 NaN batch 时清掉 Adam 的 NaN 动量。
+
+        F31 只跳过了本步的 param update，但 AdamW 的 exp_avg / exp_avg_sq 若已经进过
+        NaN，后续每个 step 都会把参数推向 NaN —— 表现为"从此每批都 NaN，训练假死"。
+        这里检测到动量里出现非有限值就整体重置该参数的状态（等价于重新 warm-up）。
+        """
+        st = getattr(self.optimizer, "state", None)
+        if not st:
+            return
+        dropped = 0
+        for k in list(st.keys()):
+            vals = st[k]
+            bad = False
+            for vv in vals.values():
+                if torch.is_tensor(vv) and not torch.isfinite(vv).all():
+                    bad = True
+                    break
+            if bad:
+                del st[k]
+                dropped += 1
+        if dropped:
+            logger.warning(f"[nonfinite] dropped NaN optimizer state for {dropped} tensors")
+
+    def _write_done_marker(self, last_epoch: int, num_epochs: int,
+                           early_stopped: bool, patience: int) -> None:
+        """F39: 写 results/TRAINING_DONE.json，作为「本折已训完」的唯一判据。"""
+        try:
+            result_dir = Path(self.config["RESULT_DIR"])
+            result_dir.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "finished": True,
+                "last_epoch": int(last_epoch) + 1,        # 1-based，与日志一致
+                "num_epochs": int(num_epochs),
+                "early_stopped": bool(early_stopped),
+                "patience": int(patience),
+                "final_patience_counter": int(self.patience_counter),
+                "best_val_r": float(self.best_val_r),
+                "best_val_loss": float(self.best_val_loss),
+                "git_hash": str(self._fingerprint(self.config).get("git_hash", "")),
+                "resumed_from_epoch": int(self.start_epoch),
+            }
+            with open(result_dir / "TRAINING_DONE.json", "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2, ensure_ascii=False)
+            logger.info(f"[F39] TRAINING_DONE.json written "
+                        f"(epochs={payload['last_epoch']}, early_stopped={early_stopped})")
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[F39] failed to write TRAINING_DONE.json: {e}")
+
+    @staticmethod
+    def _fingerprint(config: Dict) -> Dict[str, object]:
+        """F10: 记录"这份权重是哪版代码 / 哪套配置 / 哪份划分"训出来的。
+
+        旧 checkpoint 只有 config，没有 git hash 与 split 指纹 ⇒ 无法回答
+        "表里的数字对应哪个权重、哪个代码版本"（F21/F22 都卡在这上面）。
+        """
+        import hashlib
+        import subprocess
+
+        fp: Dict[str, object] = {
+            "git_hash": "unknown",
+            "attribute_names": config.get("ATTRIBUTE_HEAD_NAMES"),
+            "nan_handling": config.get("NAN_HANDLING"),
+            "split_strategy": config.get("SPLIT_STRATEGY"),
+            "model_variant": config.get("MODEL_VARIANT"),
+            "model_backbone": config.get("MODEL_BACKBONE", ""),
+            "ablation_fusion_type": config.get("ABLATION_FUSION_TYPE"),
+        }
+        try:
+            out = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                                 cwd=str(Path(__file__).resolve().parents[1]),
+                                 capture_output=True, timeout=5)
+            if out.returncode == 0:
+                fp["git_hash"] = out.stdout.decode("utf-8", "replace").strip()
+        except Exception:  # noqa: BLE001
+            pass
+        split_path = config.get("SPLIT_EXPORT_PATH")
+        if split_path and Path(str(split_path)).is_file():
+            fp["split_sha256"] = hashlib.sha256(Path(str(split_path)).read_bytes()).hexdigest()[:16]
+            fp["split_path"] = str(split_path)
+        return fp
 
     def _save_best(self, epoch: int, metrics: Dict[str, float]) -> None:
         ckpt = {
@@ -443,14 +599,22 @@ class Trainer:
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict() if self.scheduler else None,
             "config": self.config,
+            "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
+            # F39: 早停计数必须一并落盘，否则续训时 patience 归零会让该折多训 patience 个 epoch
+            "patience_counter": int(getattr(self, "patience_counter", 0)),
+            "best_val_r": float(getattr(self, "best_val_r", -float("inf"))),
         }
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / "best_model.pth"
         torch.save(ckpt, ckpt_path)
 
         metrics_path = Path(self.config["RESULT_DIR"]) / "best_metrics.json"
+        # F30: 把死 head 一并落盘，避免下游把随机权重的指标当成模型能力
+        payload = dict(metrics)
+        payload["untrained_heads"] = list(getattr(self, "untrained_heads", []))
+        payload["head_coverage"] = dict(getattr(self, "head_coverage", {}))
         with open(metrics_path, "w", encoding="utf-8") as f:
-            json.dump(metrics, f, indent=2, ensure_ascii=False)
+            json.dump(payload, f, indent=2, ensure_ascii=False)
 
     def _save_checkpoint(self, epoch: int, metrics: Dict[str, float]) -> None:
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / f"checkpoint_epoch_{epoch+1}.pth"
@@ -460,7 +624,11 @@ class Trainer:
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict() if self.scheduler else None,
             "config": self.config,
+            "fingerprint": self._fingerprint(self.config),
             "metrics": metrics,
+            # F39: 同上
+            "patience_counter": int(getattr(self, "patience_counter", 0)),
+            "best_val_r": float(getattr(self, "best_val_r", -float("inf"))),
         }
         torch.save(ckpt, ckpt_path)
 

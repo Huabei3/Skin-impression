@@ -34,7 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from predict_p.config import Config
 from predict_p.trainer import Trainer
-from predict_p.train import _apply_model_variant_overrides, _apply_race_overrides
+from predict_p.train import (_apply_model_variant_overrides, _apply_race_overrides,
+                             _apply_loso_overrides)
 from predict_p.metrics import evaluate_scores
 
 logger = logging.getLogger(__name__)
@@ -335,6 +336,15 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
             # 区分"安全缺失"（如 face_only 缺 global_stream）与"危险缺失"
             missing, unexpected = trainer.model.load_state_dict(new_sd, strict=False)
             major_missing = [k for k in missing if "num_batches_tracked" not in k]
+            # F13: 缺失的是 score head ⇒ 说明 --attributes 与 ckpt 头不一致，
+            #      这些头会被随机初始化，指标毫无意义，必须中止而不是照常出表。
+            missing_heads = [k for k in major_missing if k.startswith(("score_heads.", "score_head."))]
+            if missing_heads:
+                raise RuntimeError(
+                    f"checkpoint 与当前模型的预测头不一致：{len(missing_heads)} 个 head 参数缺失"
+                    f"（例：{missing_heads[:3]}）。请让 --attributes 与 ckpt 的 "
+                    f"config['ATTRIBUTE_HEAD_NAMES'] 一致（不传 --attributes 会自动读取）。"
+                )
             if major_missing:
                 logger.warning(
                     f"Checkpoint loaded with strict=False: "
@@ -564,8 +574,13 @@ def export_to_xlsx(
     result: Dict,
     per_attr_gt: Optional[Dict[str, Dict[str, float]]] = None,
     per_attr_lab: Optional[Dict[str, Dict[str, tuple]]] = None,
+    untrained_heads: Optional[List[str]] = None,
 ) -> None:
-    """导出 xlsx，multi-head 时每属性独立 sheet。"""
+    """导出 xlsx，multi-head 时每属性独立 sheet。
+
+    F34: untrained_heads（F30 识别出的、从未获得梯度的 head）的 Overall 指标
+    不写随机权重算出来的数字，统一写 "N/A (untrained)"。
+    """
     import openpyxl as xl
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
@@ -695,9 +710,16 @@ def export_to_xlsx(
                 tgt_col[i] = per_attr_gt.get(name, {}).get(attr, np.nan)
 
         # Compute metrics
-        metrics = compute_metrics_for_column(pred_col, tgt_col)
+        _dead = set(untrained_heads or [])
+        if attr in _dead:
+            # F34: 该 head 权重停在随机初始化，指标无意义
+            metrics = {"pearson_r": "N/A", "rmse": "N/A", "mae": "N/A",
+                       "srcc": "N/A", "note": "N/A (untrained head, no gradient in train)"}
+            per_group = []
+        else:
+            metrics = compute_metrics_for_column(pred_col, tgt_col)
+            per_group = compute_per_group_pearson(pred_col, tgt_col, metadata)
         write_overall_sheet(wb.create_sheet(f"Overall{suffix}"), metrics)
-        per_group = compute_per_group_pearson(pred_col, tgt_col, metadata)
         write_pergroup_sheet(wb.create_sheet(f"PerGroup{suffix}"), per_group)
 
         # ---- Lab 三件套：pred / ori / target（RawData 与 DeltaE 共用，先算）----
@@ -750,6 +772,23 @@ def export_to_xlsx(
     logger.info(f"Results exported to: {output_path}")
 
 
+def _read_ckpt_attributes(resume: str | None) -> list | None:
+    """F13: 从 checkpoint 的 config 里读 ATTRIBUTE_HEAD_NAMES（读不到返回 None）。"""
+    if not resume:
+        return None
+    p = Path(resume)
+    if p.is_dir():
+        p = p / "best_model.pth"
+    if not p.is_file():
+        return None
+    try:
+        ck = torch.load(str(p), map_location="cpu")
+    except Exception:  # noqa: BLE001
+        return None
+    names = (ck.get("config") or {}).get("ATTRIBUTE_HEAD_NAMES")
+    return list(names) if names else None
+
+
 def main():
     parser = argparse.ArgumentParser(description="Test-only inference with per-attribute export")
     parser.add_argument("--model-variant", choices=["v1", "v2", "v3"], default=None)
@@ -763,9 +802,15 @@ def main():
     parser.add_argument("--freeze-backbone", action="store_true", default=False)
     parser.add_argument("--no-pretrained", action="store_true")
     parser.add_argument("--race", choices=["CA", "AS", "SA", "AF"], default=None)
+    parser.add_argument("--split-mode", choices=["legacy", "loso"], default="legacy")
+    parser.add_argument("--fold-model", type=str, default=None)
+    parser.add_argument("--holdout-scene", type=str, default="rs02")
     parser.add_argument("--split", choices=["train", "val", "test"], default="test")
     parser.add_argument("--data-root", type=str, default=None)
     parser.add_argument("--gt-excel", type=str, default=None)
+    parser.add_argument("--attribute-gt-dir", type=str, default=None,
+                        help="F41: 分属性 GT 目录（toMax_gt_{attr}.xlsx）。"
+                             "缺省时按 data_root/gt 或 gt_excel 同目录推导，与 train.py 一致。")
     parser.add_argument("--output-root", type=str, default=None)
     parser.add_argument("--batch-size", type=int, default=None)
     parser.add_argument("--num-workers", type=int, default=0)
@@ -790,6 +835,9 @@ def main():
                         help="按通道归一化尺度，如 '2,8,10'（raw 通道仍用 128）")
     parser.add_argument("--ablation-loss-type", type=str, choices=["mse", "bce_smooth_l1"], default=None)
     parser.add_argument("--multi-head", action="store_true", default=False)
+    # F13: 训练侧有 --model-backbone {sit}，推理侧原先缺失 ⇒ SIT ckpt 无法复现
+    parser.add_argument("--model-backbone", choices=["", "sit"], default=None,
+                        help="'' = 原始双流；'sit' = Scale-Interaction Transformer（须与训练一致）")
     parser.add_argument("--attributes", type=str, default=None)
     parser.add_argument("--exp-name", type=str, default=None)
     parser.add_argument("--if_render", action="store_true", default=False,
@@ -857,10 +905,29 @@ def main():
         config["ABLATION_LOSS_TYPE"] = str(args.ablation_loss_type)
     if bool(args.multi_head):
         config["MULTI_HEAD"] = True
-        if args.attributes is None or str(args.attributes).strip().lower() == "all":
+        # F13: 不传 --attributes 时从 ckpt 的 config 读，避免与训练侧头顺序/数量不一致。
+        _ck_attrs = _read_ckpt_attributes(args.resume) if args.attributes is None else None
+        if _ck_attrs:
+            config["ATTRIBUTE_HEAD_NAMES"] = list(_ck_attrs)
+            logger.info(f"[ckpt] ATTRIBUTE_HEAD_NAMES 取自 checkpoint：{_ck_attrs}")
+        elif args.attributes is None or str(args.attributes).strip().lower() == "all":
             config["ATTRIBUTE_HEAD_NAMES"] = list(ALL_ATTRIBUTES)
         else:
             config["ATTRIBUTE_HEAD_NAMES"] = [s.strip() for s in str(args.attributes).split(",") if s.strip()]
+    if args.model_backbone is not None:
+        config["MODEL_BACKBONE"] = str(args.model_backbone)      # F13
+    # F41（2026-12-14）：补上与 train.py:557-565 一致的 ATTRIBUTE_GT_DIR 推导。
+    # 缺这一段时，test_only 的 config 里 ATTRIBUTE_GT_DIR 为 None，
+    # create_data_loaders → FacialPreferenceDataset → _guard_attribute_gt (F08) 直接抛错：
+    #   "[attr-gt] 声明了 10 个属性 head，但没加载到任何属性 GT（attribute_gt_dir 为空）"
+    # 训练侧有推导、推理侧没有 —— 是 F13「CLI 不对齐」的遗留。
+    if config.get("ATTRIBUTE_HEAD_NAMES"):
+        if getattr(args, "attribute_gt_dir", None) is not None:
+            config["ATTRIBUTE_GT_DIR"] = str(Path(args.attribute_gt_dir))
+        elif getattr(args, "data_root", None) is not None:
+            config["ATTRIBUTE_GT_DIR"] = str(Path(args.data_root) / "gt")
+        else:
+            config["ATTRIBUTE_GT_DIR"] = str(Path(config["GT_EXCEL_PATH"]).parent)
     if args.no_pretrained:
         config["MODEL"]["face_stream"]["rgb_pretrained"] = False
         config["MODEL"]["global_stream"]["pretrained"] = False
@@ -878,6 +945,11 @@ def main():
     _apply_model_variant_overrides(config)
     if args.race:
         _apply_race_overrides(config, args.race)
+        if args.split_mode == "loso":
+            if not args.fold_model:
+                raise SystemExit("--split-mode loso 需要同时给 --fold-model（如 f05 / m09）")
+            _apply_loso_overrides(config, args.race, args.fold_model, args.holdout_scene)
+            logger.info(f"[loso] race={args.race} holdout={args.fold_model} val_scene={args.holdout_scene}")
 
     # Auto-detect checkpoint fusion type (e.g. ablation_concat has concat_mlp keys → needs ABLATION_FUSION_TYPE=concat)
     if args.ablation_fusion_type is None and args.resume:
@@ -931,8 +1003,15 @@ def main():
         print(f"  {k}: {v:.4f}" if isinstance(v, float) else f"  {k}: {v}")
 
     if bool(args.multi_head):
+        dead = set(getattr(trainer, "untrained_heads", []) or [])
         print("\n  Per-attribute Pearson r:")
+        if dead:
+            print(f"    [dead-head] 这些 head 在 train 中无有效标签，权重为随机初始化，指标记 N/A: {sorted(dead)}")
         for col_idx, attr in enumerate(ALL_ATTRIBUTES):
+            if attr in dead:
+                # F30: 该 head 从未获得梯度，其输出与标签无关，不得当成模型能力汇报
+                print(f"    {attr}: pearson_r=N/A (untrained)")
+                continue
             pc = ps[:, col_idx]
             tc = np.full(len(metadata), np.nan)
             if per_attr_gt:
@@ -947,7 +1026,8 @@ def main():
     # 导出 xlsx
     exp_dir = Path(trainer.config["OUTPUT_DIR"])
     output_xlsx = exp_dir / "results" / f"test_results.xlsx"
-    export_to_xlsx(str(output_xlsx), args, result, per_attr_gt, per_attr_lab)
+    export_to_xlsx(str(output_xlsx), args, result, per_attr_gt, per_attr_lab,
+                   untrained_heads=list(getattr(trainer, "untrained_heads", []) or []))
 
     if bool(getattr(args, "if_render", False)):
         config["MASK_ROOT"] = str(getattr(args, "mask_root", "/root/autodl-tmp/mask"))

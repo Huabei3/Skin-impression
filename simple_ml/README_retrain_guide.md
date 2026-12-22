@@ -1,7 +1,7 @@
 # 外部 IQA 算法 Retrain 保姆级教程
 
 > 在 deepskin 数据集上重训/评估 HyperIQA、DN-PIQA、SCUT-FBP5500、PIQ2023 及简单机器学习基线
-> 云实例: instance2 (ssh -p 36828 root@connect.westd.seetacloud.com)
+> 云实例: instance2 (ssh -p PORT user@HOST)
 
 ---
 
@@ -288,7 +288,7 @@ PIQ2023 代码在 `/root/autodl-tmp/PIQ2023/`，但只有模型架构文件，�
 
 ```bash
 # ===== 连接 =====
-ssh -p 36828 root@connect.westd.seetacloud.com
+ssh -p PORT user@HOST
 
 # ===== 环境 =====
 cd /root/autodl-tmp/deepskin

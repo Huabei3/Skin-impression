@@ -20,6 +20,65 @@ import openpyxl
 logger = logging.getLogger(__name__)
 
 
+def _resize_keep_aspect(img: "Image.Image", size) -> "Image.Image":
+    """F07: 等比缩放到能放进 `size` 的最大尺寸，再用黑色居中填充到 `size`。
+
+    旧实现 `F.resize(img, (224,224))` / `transforms.Resize((224,224))` 是**非等比**拉伸，
+    4:3 / 16:9 的原图会被压扁，且 face 流与 global 流各按自己的比例变形（形变幅度不同），
+    直接污染"肤色面积占比"这类与任务强相关的线索。
+    """
+    W, H = int(size[1]), int(size[0])          # PIL 用 (w, h)
+    iw, ih = img.size
+    if iw <= 0 or ih <= 0:
+        return Image.new("RGB", (W, H), (0, 0, 0))
+    scale = min(W / iw, H / ih)
+    nw, nh = max(1, int(round(iw * scale))), max(1, int(round(ih * scale)))
+    resized = img.resize((nw, nh), Image.BICUBIC)
+    if (nw, nh) == (W, H):
+        return resized
+    canvas = Image.new("RGB", (W, H), (0, 0, 0))
+    canvas.paste(resized, ((W - nw) // 2, (H - nh) // 2))
+    return canvas
+
+
+class ResizeKeepAspect:
+    """F07: 可放进 transforms.Compose 的等比缩放 + 填充算子（保持与 Resize 相同的 size 语义）。"""
+
+    def __init__(self, size):
+        self.size = tuple(size) if isinstance(size, (tuple, list)) else (size, size)
+
+    def __call__(self, img):
+        return _resize_keep_aspect(img, self.size)
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"ResizeKeepAspect(size={self.size})"
+
+
+def config_mask_root_default() -> str:
+    """F37: 场景级皮肤 mask 的默认根目录。
+
+    优先级：环境变量 MASK_ROOT > 云端约定路径 /root/autodl-tmp/mask。
+    该目录下每个 scene_person 一个子目录，内含 {scene}.JPG（rs01 / h3k ...）。
+    本地没有该目录时，mask 列会退化为空，不影响训练。
+    """
+    env = os.environ.get("MASK_ROOT")
+    if env:
+        return env
+    return "/root/autodl-tmp/mask"
+
+
+def _infer_hflip_p(transform) -> float:
+    """F15: 从 transform 里读出水平翻转概率；没有 RandomHorizontalFlip ⇒ 0.0。
+
+    这样做让 `AUGMENTATION.horizontal_flip=False` 真正生效（旧实现无条件 p=0.5）。
+    """
+    if isinstance(transform, transforms.Compose):
+        for t in transform.transforms:
+            if isinstance(t, transforms.RandomHorizontalFlip):
+                return float(t.p)
+    return 0.0
+
+
 class FacialPreferenceDataset(Dataset):
     """人脸颜色喜好度数据集"""
     
@@ -45,7 +104,11 @@ class FacialPreferenceDataset(Dataset):
                  split_export_path: Optional[str] = None,
                  lab_point_csv: Optional[str] = None,
                  attribute_gt_dir: Optional[str] = None,
-                 attribute_names: Optional[List[str]] = None):
+                 attribute_names: Optional[List[str]] = None,
+                 strict_split: bool = False,
+                 nan_handling: str = "loss_mask",
+                 image_resize_mode: str = "pad",
+                 mask_root: Optional[str] = None):
         """
         初始化数据集
         
@@ -70,6 +133,22 @@ class FacialPreferenceDataset(Dataset):
         self.transform = transform
         self.seed = seed
         self.split_strategy = split_strategy
+        self.strict_split = bool(strict_split)     # F03: True 时拒绝样本级划分
+        # F28: 只保留论文 §5.2.1 定义的 loss_mask 语义。
+        # skip_sample（丢整条样本）与 fallback_0.5（把 0.5 当标签）已删除。
+        # 参数保留是为了兼容旧调用方传值，但只有 loss_mask 被接受。
+        self.nan_handling = str(nan_handling or "loss_mask").strip().lower()
+        if self.nan_handling != "loss_mask":
+            raise ValueError(
+                f"nan_handling={self.nan_handling!r} 已被移除（audit F28）。"
+                "论文只定义逐头逐样本掩码，因此仅支持 'loss_mask'。"
+            )
+        # F07: "pad" 等比缩放+填充（默认）| "stretch" 旧的非等比拉伸
+        self.resize_mode = str(image_resize_mode or "pad").strip().lower()
+        if self.resize_mode not in {"pad", "stretch"}:
+            raise ValueError(f"未知 image_resize_mode: {self.resize_mode}")
+        # F37: 场景级皮肤 mask 根目录（{mask_root}/{scene_person}/{scene}.JPG）
+        self._mask_root = Path(mask_root or config_mask_root_default())
         self.load_uv = bool(load_uv)
         self.uv_is_hist = bool(uv_is_hist)
         self.uv_log_ratio = bool(uv_log_ratio)
@@ -120,6 +199,8 @@ class FacialPreferenceDataset(Dataset):
                         self._attr_lab.setdefault(_name, {})[_attr] = _lab
             logger.info(f"[attr-gt] loaded {len(self._attr_names)} attrs from {_gt_dir}, "
                         f"names={len(self._attr_score)}")
+        # F08: 声明了多属性 head、却一个属性的 GT 都没读进来 ⇒ 立刻失败。
+        self._guard_attribute_gt(attribute_gt_dir)
         # ==============================================================
 
         # 全局图根目录：默认回退到 face_rgb_root，便于兼容旧配置
@@ -152,8 +233,45 @@ class FacialPreferenceDataset(Dataset):
 
         # 数据集划分
         self._split_dataset_by_items()
-        
+
+        # F30: 统计本 split 内每个 head 的有效标注数，识别"永远不会被训练"的 head
+        self._compute_head_coverage()
+
         logger.info(f"Loaded {len(self.data_items)} samples for {split} split")
+        if self.untrained_heads:
+            logger.warning(
+                f"[dead-head] split={split} 以下 head 在本 split 内没有任何有效标签，"
+                f"不会获得梯度、指标应记为 N/A: {self.untrained_heads}"
+            )
+
+    def _compute_head_coverage(self) -> None:
+        """F30: 统计每个 attribute head 在当前 split 内的有效样本数。
+
+        为什么需要：CA/SA/AF 从设计上就不采集 02Attractiveness / 04Cooperative，
+        03Feminine 只在女性模特上有；这些 head 永远拿不到梯度，权重停在随机初始化，
+        但 test() 仍会算出相关系数并当成模型能力汇报。
+        这里把覆盖数记下来，供 trainer 与 test_only 把无效 head 标成 N/A。
+        """
+        names = list(getattr(self, "_attr_names", []) or [])
+        self.head_coverage: Dict[str, int] = {a: 0 for a in names}
+        if not names:
+            self.untrained_heads: List[str] = []
+            return
+
+        for item in self.data_items:
+            mask = item.get("attribute_mask")
+            if mask is None:
+                continue
+            try:
+                vals = np.asarray(mask).ravel()
+            except Exception:  # noqa: BLE001
+                continue
+            for i, a in enumerate(names):
+                if i < vals.size and float(vals[i]) > 0.5:
+                    self.head_coverage[a] = self.head_coverage.get(a, 0) + 1
+
+        self.untrained_heads = [a for a in names if self.head_coverage.get(a, 0) == 0]
+        self.n_samples_this_split = len(self.data_items)
     
     def _export_data_check(self, data_items: List[Dict]) -> None:
         """把本次加载的全部样本导出成 data_check.xlsx（每个属性一个 sheet）。
@@ -185,12 +303,33 @@ class FacialPreferenceDataset(Dataset):
                 gp = Path(it.get("global_rgb_path") or "")
                 fp = Path(it.get("face_rgb_path") or "")
                 stem = str(it.get("original_name", "")).strip()
+                scene_person = str(it.get("scene_person", "")).strip()
+                # F37（2026-12-11）：mask 是「场景级」而不是「逐图」。
+                # 实际位置：{mask_root}/{scene_person}/{scene}.JPG，其中 original_name = {scene}_{点号}
+                # 旧实现只在 rendered_2max 里找 {name}-mask.png，导致该列整列 NaN。
                 mask_p = ""
-                for cand in (gp.parent / f"{stem}-mask.png", gp.parent / f"{stem}_mask.png",
-                             fp.parent / f"{stem}-mask.png"):
-                    if cand.name and cand.is_file():
-                        mask_p = str(cand)
+                # 场景名要从 original_name 里剥掉「模特编号 + i/r」前缀：
+                #   m08rrs03_22 → rs03     f07il3k_22 → l3k
+                # 磁盘文件名是 H3K.JPG / rs02.JPG（大写），所以还要做大小写回退。
+                _scene = stem.rsplit("_", 1)[0] if "_" in stem else stem
+                _scene = re.sub(r"^[fm]\d{2}[ir]", "", _scene) or _scene
+                for _stem_cand in {_scene, _scene.upper(), _scene.lower()}:
+                    for _ext in (".JPG", ".jpg", ".png", ".PNG"):
+                        for _cand in (self._mask_root / scene_person / f"{_stem_cand}{_ext}",
+                                      gp.parent / f"{_stem_cand}{_ext}"):
+                            if _cand.is_file():
+                                mask_p = str(_cand)
+                                break
+                        if mask_p:
+                            break
+                    if mask_p:
                         break
+                if not mask_p:
+                    for cand in (gp.parent / f"{stem}-mask.png", gp.parent / f"{stem}_mask.png",
+                                 fp.parent / f"{stem}-mask.png"):
+                        if cand.name and cand.is_file():
+                            mask_p = str(cand)
+                            break
                 lp = it.get("lab_point") or (np.nan, np.nan, np.nan)
                 pc = it.get("preference_center") or (np.nan, np.nan)
                 sc = it.get("attribute_scores") or ()
@@ -233,6 +372,7 @@ class FacialPreferenceDataset(Dataset):
             数据项列表，每项包含文件路径和标签
         """
         data_items = []
+        n_skipped_attr = 0      # F09: nan_handling="skip_sample" 时被丢弃的样本数
         
         # 加载Excel文件
         excel_file = pd.ExcelFile(self.gt_excel_path)
@@ -300,6 +440,16 @@ class FacialPreferenceDataset(Dataset):
                     logger.warning(f"Global RGB file not found: {global_rgb_path}, fallback to face_rgb_path")
                     global_rgb_path = face_rgb_path
                 
+                # F09: 属性 target 由 nan_handling 决定（loss_mask 填 0.0 / fallback_0.5 填 0.5 /
+                #      skip_sample 直接丢样本）。NaN 不会进 BCE，权重不会被污染。
+                if self._attr_names:
+                    _scores, _mask, _skip = self._build_attr_targets(original_name)
+                    if _skip:
+                        n_skipped_attr += 1
+                        continue
+                else:
+                    _scores, _mask = (), ()
+
                 # 添加数据项
                 data_item = {
                     'face_rgb_path': str(face_rgb_path),
@@ -310,17 +460,8 @@ class FacialPreferenceDataset(Dataset):
                     'preference_center': (a_star, b_star),
                     'lab_point': self._lab_point.get(str(original_name).strip(),
                                  (np.nan, np.nan, np.nan)),   # A13/A14/A15
-                    # 无效属性填 0.0 而不是 NaN（复刻 full_v3_loss_mask 的 NaN 处理；
-                    # 否则 BCEWithLogitsLoss 会算出 NaN → 权重被污染 → train_loss=inf）
-                    'attribute_scores': tuple(
-                        float(_v) if np.isfinite(_v) else 0.0
-                        for _v in (self._attr_score.get(str(original_name).strip(), {}).get(_a, np.nan)
-                                   for _a in self._attr_names)) if self._attr_names else (),
-                    # 1=有效 / 0=该属性该受试者未测
-                    'attribute_mask': tuple(
-                        1.0 if np.isfinite(_v) else 0.0
-                        for _v in (self._attr_score.get(str(original_name).strip(), {}).get(_a, np.nan)
-                                   for _a in self._attr_names)) if self._attr_names else (),
+                    'attribute_scores': _scores,
+                    'attribute_mask': _mask,
                     'attribute_lab': tuple(
                         _v for _a in self._attr_names
                         for _v in self._attr_lab.get(str(original_name).strip(), {}).get(_a, (np.nan,) * 3)
@@ -337,7 +478,9 @@ class FacialPreferenceDataset(Dataset):
             except Exception as _e:
                 logger.warning(f"[data_check] export failed: {_e}")
 
-        logger.info(f"Total loaded samples: {len(data_items)}")
+        logger.info(f"Total loaded samples: {len(data_items)}"
+                    + (f"（F28: 丢弃 {n_skipped_attr} 条，loss_mask 下应为 0）"
+                       if n_skipped_attr else ""))
         return data_items
 
     @staticmethod
@@ -390,6 +533,48 @@ class FacialPreferenceDataset(Dataset):
                 parts.append(sx.lower())
         return sorted(set(parts)) if parts else None
 
+    def _build_attr_targets(self, original_name: str):
+        """按论文 §5.2.1 的 loss_mask 语义生成 (scores, mask, skip)。
+
+        论文只定义了一种方式：逐头逐样本二值掩码，缺失处 target 填 0.0、mask 填 0.0，
+        该位置对 loss 与梯度贡献为 0；样本本身永远保留。
+
+        F28：删除 nan_handling 的 skip_sample / fallback_0.5 两个分支。
+        理由：skip_sample 会丢掉任一属性缺失的整条样本（本数据集 CA/SA/AF 缺 02/04，
+        丢样本率 76%）；fallback_0.5 会把 0.5 当真实标签学习。两者都与论文不符。
+        返回值第三位 skip 恒为 False，保留是为了不改动调用方的解包。
+
+        F36（2026-12-11）：缺失处 target 由 0.0 改为 NaN。
+        0.0 是「假标签占位」——只要 loss 里任何一处忘了乘 mask，16170 行 02Attractiveness
+        就会变成"这个肤色吸引力为 0"的真实标签，且完全静默。改成 NaN 后，遗漏 mask 会在
+        BCEWithLogits 里立刻报错，而不是静默学错。
+        loss 侧仍以 mask 为准（NaN 不参与梯度），二者语义一致。
+        """
+        name = str(original_name).strip()
+        per_name = self._attr_score.get(name, {})
+        raw = [per_name.get(a, float("nan")) for a in self._attr_names]
+        have = [bool(np.isfinite(v)) for v in raw]
+        return (tuple(float(v) if ok else float("nan") for v, ok in zip(raw, have)),
+                tuple(1.0 if ok else 0.0 for ok in have),
+                False)
+
+    def _guard_attribute_gt(self, attribute_gt_dir) -> None:
+        """F08: 多属性头却没有任何属性 GT 时直接中止。
+
+        旧行为是静默退化：`__getitem__` 不产出 attribute_scores ⇒ trainer 退回
+        preference_score ⇒ loss 的 expand 兜底让 10 个 head 学同一个标签（S1 的复活路径）。
+        """
+        if not self._attr_names or self._attr_score:
+            return
+        why = ("attribute_gt_dir 为空" if not attribute_gt_dir
+               else f"{Path(attribute_gt_dir)} 下没有可读的 toMax_gt_*.xlsx")
+        raise RuntimeError(
+            f"[attr-gt] 声明了 {len(self._attr_names)} 个属性 head"
+            f"（{','.join(self._attr_names[:3])}…），但没加载到任何属性 GT（{why}）。"
+            "继续训练会让所有 head 学同一个标签，已中止；"
+            "若确实只训单目标，请去掉 --multi-head / --attributes。"
+        )
+
     @staticmethod
     def _load_npy_fix(path: str) -> np.ndarray:
         """鲁棒加载 .npy 文件，兼容文件头被错误 UTF-8 编码（开头多 0xc2 字节）的情况。
@@ -438,7 +623,7 @@ class FacialPreferenceDataset(Dataset):
 
     @staticmethod
     def _extract_id_from_name(name: str) -> Optional[str]:
-        """从子文件夹/Sheet 名（如 f01i/m01r）中提取两位编号。
+        r"""从子文件夹/Sheet 名（如 f01i/m01r）中提取两位编号。
 
         规则：匹配 ^[fm](\d{2})[ir]$，匹配成功返回两位数字，否则返回 None。
         """
@@ -771,6 +956,13 @@ class FacialPreferenceDataset(Dataset):
         """按 split_strategy 选择切分实现。"""
         strategy_raw = (getattr(self, "split_strategy", None) or "stable_by_id_hash").strip().lower()
         if strategy_raw in {"stable", "stable_by_id", "stable_by_id_hash", "by_id", "hash"}:
+            # F03: 该策略是"样本级"划分 —— 同一受试者的图会同时出现在 train/test。
+            # 默认只告警；配置 STRICT_SPLIT=True 时直接拒绝，避免静默泄漏。
+            msg = ("split_strategy=stable_by_id_hash 是【样本级】划分：同一受试者的图像会同时出现在 "
+                   "train/val/test（身份泄漏）。论文口径的受试者级划分请用 --race（manual_prefix）。")
+            if bool(getattr(self, "strict_split", False)):
+                raise ValueError(msg + " [STRICT_SPLIT=True，已中止]")
+            logger.warning(msg)
             return self._split_dataset_by_items_stable_by_id_hash()
         if strategy_raw in {"stable_by_original_prefix", "stable_by_prefix", "stable_by_group", "group"}:
             return self._split_dataset_by_items_stable_by_original_prefix()
@@ -971,16 +1163,24 @@ class FacialPreferenceDataset(Dataset):
         if self.split == 'train':
             face_input_size = (224, 224)
             if isinstance(self.transform, transforms.Compose):
-                # 尝试从 config 派生的 transform 中推断输入尺寸
+                # 尝试从 config 派生的 transform 中推断输入尺寸（Resize 或 ResizeKeepAspect）
                 for t in self.transform.transforms:
-                    if isinstance(t, transforms.Resize):
-                        face_input_size = t.size if isinstance(t.size, tuple) else (t.size, t.size)
+                    if isinstance(t, (transforms.Resize, ResizeKeepAspect)):
+                        _s = getattr(t, "size", face_input_size)
+                        face_input_size = _s if isinstance(_s, (tuple, list)) else (_s, _s)
                         break
-            # Resize
-            face_rgb = F.resize(face_rgb_img, face_input_size)
-            global_rgb = F.resize(global_rgb_img, face_input_size)
+            # Resize（F07: pad 模式 = 等比缩放 + 填充；stretch 模式 = 旧的非等比拉伸）
+            if self.resize_mode == "pad":
+                face_rgb = _resize_keep_aspect(face_rgb_img, face_input_size)
+                global_rgb = _resize_keep_aspect(global_rgb_img, face_input_size)
+            else:
+                face_rgb = F.resize(face_rgb_img, face_input_size)
+                global_rgb = F.resize(global_rgb_img, face_input_size)
             # 随机水平翻转（共同）
-            if torch.rand(1).item() < 0.5:
+            # F15: 翻转概率从 transform 推断（没有 RandomHorizontalFlip ⇒ 不翻转），
+            #      旧实现无条件 p=0.5，导致 AUGMENTATION.horizontal_flip 实际无效。
+            flip_p = _infer_hflip_p(self.transform)
+            if flip_p > 0.0 and torch.rand(1).item() < flip_p:
                 face_rgb = F.hflip(face_rgb)
                 global_rgb = F.hflip(global_rgb)
             # 随机旋转（共同）
@@ -1124,11 +1324,15 @@ def get_data_transforms(config: Dict, split: str = 'train') -> transforms.Compos
     # 从配置中获取必要的参数
     face_input_size = tuple(config.get('FACE_INPUT_SIZE', (224, 224)))
     augmentation = config.get('AUGMENTATION', {})
-    
+    # F07: "pad"（默认，等比缩放+填充，不改变长宽比）| "stretch"（旧行为，强制拉伸）
+    _resize_mode = str(config.get("IMAGE_RESIZE_MODE", "pad")).lower().strip()
+    _resize_op = (ResizeKeepAspect(face_input_size) if _resize_mode == "pad"
+                  else transforms.Resize(face_input_size))
+
     if split == 'train':
         # 训练集增强
         transform_list = [
-            transforms.Resize(face_input_size),
+            _resize_op,
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomRotation(degrees=augmentation.get('rotation_degree', 10)),
             transforms.ColorJitter(
@@ -1141,10 +1345,14 @@ def get_data_transforms(config: Dict, split: str = 'train') -> transforms.Compos
         ]
         if not bool(augmentation.get("enable_color_jitter", True)):
             transform_list = [t for t in transform_list if not isinstance(t, transforms.ColorJitter)]
+        # F15: AUGMENTATION.horizontal_flip 现在真的生效（旧实现无论配置如何都以 p=0.5 翻转）
+        if not bool(augmentation.get("horizontal_flip", True)):
+            transform_list = [t for t in transform_list
+                              if not isinstance(t, transforms.RandomHorizontalFlip)]
     else:
         # 验证/测试集：仅基本预处理
         transform_list = [
-            transforms.Resize(face_input_size),
+            _resize_op,
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.485, 0.456, 0.406],
                                std=[0.229, 0.224, 0.225])
@@ -1175,6 +1383,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
     test_ratio = config['TEST_RATIO']
     batch_size = config['TRAINING']['batch_size']
     split_strategy = config.get("SPLIT_STRATEGY", "stable_by_id_hash")
+    strict_split = bool(config.get("STRICT_SPLIT", False))     # F03
     allowed_scenes = config.get("SCENES", None)
     
     # manual_prefix 策略专用配置
@@ -1227,6 +1436,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         allowed_ids=_train_ids,
         global_rgb_root=global_rgb_root,
         split_strategy=split_strategy,
+        strict_split=strict_split,
         load_uv=load_uv,
         uv_is_hist=uv_is_hist,
         uv_log_ratio=uv_log_ratio,
@@ -1237,6 +1447,9 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
+        nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
+        image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
+        mask_root=config.get("MASK_ROOT"),                            # F37
     )
     
     val_dataset = FacialPreferenceDataset(
@@ -1252,6 +1465,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         allowed_ids=_train_ids,
         global_rgb_root=global_rgb_root,
         split_strategy=split_strategy,
+        strict_split=strict_split,
         load_uv=load_uv,
         uv_is_hist=uv_is_hist,
         uv_log_ratio=uv_log_ratio,
@@ -1262,6 +1476,9 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
+        nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
+        image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
+        mask_root=config.get("MASK_ROOT"),                            # F37
     )
     
     test_dataset = FacialPreferenceDataset(
@@ -1277,6 +1494,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         allowed_ids=_test_ids,
         global_rgb_root=global_rgb_root,
         split_strategy=split_strategy,
+        strict_split=strict_split,
         load_uv=load_uv,
         uv_is_hist=uv_is_hist,
         uv_log_ratio=uv_log_ratio,
@@ -1287,6 +1505,9 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
         lab_point_csv=config.get("LAB_POINT_CSV"),     # A13/A14/A15
         attribute_gt_dir=config.get("ATTRIBUTE_GT_DIR"),      # A13 修正: 每属性 GT
         attribute_names=config.get("ATTRIBUTE_HEAD_NAMES"),   # A13 修正
+        nan_handling=str(config.get("NAN_HANDLING", "loss_mask")),   # F09
+        image_resize_mode=str(config.get("IMAGE_RESIZE_MODE", "pad")),   # F07
+        mask_root=config.get("MASK_ROOT"),                            # F37
     )
     
     # 创建数据加载器
