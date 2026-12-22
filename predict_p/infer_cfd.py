@@ -339,72 +339,75 @@ def main() -> None:
     # ---------------- config / model
     attrs = list(ALL_ATTRIBUTES) if str(a.attributes).lower() == "all" else \
         [s.strip() for s in str(a.attributes).split(",") if s.strip()]
-    # ---- P0 修正（审计 2026-12-21）：从 checkpoint 的 config 恢复结构，
-    #      不再强制开中心头；按 checkpoint 实际有哪些参数决定开关；严格加载。
+    # ---- P0 修正（审计 2026-12-21 再审）：从 checkpoint 的**完整** config 恢复结构。
+    #      审计要求：先复制完整保存配置，禁用预训练下载，strict=True 加载，
+    #      并核对 MODEL_NAME 与 --race-ckpt；不得再用 CLI 的默认 simple_cnn 覆盖。
+    import copy as _copy
     state = torch.load(str(ckpt), map_location="cpu")
     sd = state.get("model_state_dict", state)
     ck_cfg = state.get("config", {}) or {}
 
-    # 1) 从 checkpoint 的 config 恢复结构（缺失字段回退默认）
-    cfg = Config.get_config_dict()
-    cfg.update({
-        "MODEL_VARIANT": a.model_variant, "MULTI_HEAD": True,
-        "ATTRIBUTE_HEAD_NAMES": attrs,
-        "ABLATION_LAB_VEC": bool(a.ablation_lab_vec),
-        "ABLATION_DELTA_LAB": bool(a.ablation_delta_lab),
-        "LAB_DELTA_CHANNELS": str(a.lab_delta_channels).lower(),
-        "FACE_INPUT_SIZE": (224, 224),
-    })
-    cfg.setdefault("MODEL", {}).setdefault("face_stream", {})["rgb_backbone"] = a.rgb_backbone
-    cfg["MODEL"].setdefault("global_stream", {})["backbone"] = a.global_backbone
-    if a.rgb_backbone == "simple_cnn":
-        cfg["MODEL"]["face_stream"]["rgb_pretrained"] = False
-    if a.global_backbone == "simple_cnn":
-        cfg["MODEL"]["global_stream"]["pretrained"] = False
-    # 从 checkpoint config 恢复（这些决定结构，不恢复会 strict 加载失败）
-    for k in ("ABLATION_LAB_CENTER", "ABLATION_LAB_VEC", "ABLATION_DELTA_LAB",
-              "ABLATION_FACE_ONLY", "ABLATION_FUSION_TYPE", "ABLATION_STAT_STREAM",
-              "LAB_DELTA_CHANNELS", "PRIOR_COLOR_ADAPTER", "PRIOR_COLOR_RESIDUAL",
-              "PRIOR_SKIN_MASK_POOL", "PRIOR_ILLUMINANT_FILM"):
-        if k in ck_cfg:
-            cfg[k] = ck_cfg[k]
-    # 关键：中心头是否启用由 checkpoint 的实际参数决定（旧代码强制 ABLATION_LAB_CENTER=True
-    # → 七组（无 center_heads）全在严格加载时失败）
+    # 1) 先复制 checkpoint 保存的完整配置（不再用 CLI 默认值把它盖掉）
+    cfg = _copy.deepcopy(Config.get_config_dict())
+    cfg.update(_copy.deepcopy(ck_cfg))          # ← 保存配置整体覆盖
+    cfg["MULTI_HEAD"] = True                    # 推理始终十头
+    if attrs:
+        cfg["ATTRIBUTE_HEAD_NAMES"] = attrs    # 以 --attributes 为准（默认 all = 保存的十头）
+    # 推理/建模阶段禁用预训练下载：权重来自 checkpoint，不需要再下 ImageNet/HF
+    cfg.setdefault("MODEL", {}).setdefault("face_stream", {})["rgb_pretrained"] = False
+    cfg["MODEL"].setdefault("global_stream", {})["pretrained"] = False
+    # 显式 CLI 覆盖（只在用户真的传了非默认值时用；审计要求可显式指定）
+    if a.rgb_backbone and a.rgb_backbone != "simple_cnn":
+        cfg["MODEL"]["face_stream"]["rgb_backbone"] = a.rgb_backbone
+    if a.global_backbone and a.global_backbone != "simple_cnn":
+        cfg["MODEL"]["global_stream"]["backbone"] = a.global_backbone
+
+    # 2) 核对 MODEL_NAME 与 --race-ckpt（审计要求）
+    ck_name = str(ck_cfg.get("MODEL_NAME", "") or "")
+    if ck_name and not ck_name.endswith(f"_{a.race_ckpt}"):
+        raise SystemExit(f"ckpt 的 MODEL_NAME={ck_name} 与 --race-ckpt={a.race_ckpt} 不一致，已中止")
+    # 3) 按 checkpoint 的实际参数键决定中心头（不再强制开）
     has_centers = any(k.startswith("center_heads.") for k in sd.keys())
     cfg["ABLATION_LAB_CENTER"] = bool(has_centers)
-    # P0 修正（审计 2026-12-21）：stat_stream 的 11 维条件（族裔 one-hot + 场景 CCT/照度常量）
-    # 在 CFD 上没有同定义来源（CFD 只有 Target/Race/Gender/Age，无场景），
-    # 不能用 None 凑（那样 stat_stream 分支不生效、与训练不一致）→ 直接排除并提示。
-    if any(k.startswith("stat_stream.") for k in sd.keys()) or bool(ck_cfg.get("ABLATION_STAT_STREAM", False)):
-        raise SystemExit(
-            "该 checkpoint 启用了 ABLATION_STAT_STREAM（11 维 stat_features），"
-            "但 CFD 没有同定义的条件来源（无场景/照明）→ 拒绝对 CFD 推理。"
-            "若要评估，请在 CFD 侧构造同义条件或改用不带 stat_stream 的 ckpt。")
     if has_centers:
         cfg["ABLATION_LAB_VEC"] = bool(ck_cfg.get("ABLATION_LAB_VEC", a.ablation_lab_vec))
         cfg["ABLATION_DELTA_LAB"] = bool(ck_cfg.get("ABLATION_DELTA_LAB", a.ablation_delta_lab))
         cfg["LAB_DELTA_CHANNELS"] = str(ck_cfg.get("LAB_DELTA_CHANNELS", a.lab_delta_channels)).lower()
-    # stat stream / face_only / fusion / backbones 也按 checkpoint 恢复
-    if "stat_stream" not in sd and not any(k.startswith("stat_stream.") for k in sd.keys()):
-        cfg["ABLATION_STAT_STREAM"] = bool(ck_cfg.get("ABLATION_STAT_STREAM", False))
-    for k in ("FACE_INPUT_SIZE", "MODEL_VARIANT"):
-        if k in ck_cfg:
-            cfg[k] = ck_cfg[k]
+    # 4) 拒绝缺条件权重（审计要求）：stat_stream / B2 / B3 在 CFD 无同定义条件
+    if any(k.startswith("stat_stream.") for k in sd.keys()):
+        raise SystemExit(
+            "该 checkpoint 启用了 ABLATION_STAT_STREAM（11 维 stat_features），"
+            "但 CFD 没有同定义的条件来源（无场景/照明）→ 拒绝对 CFD 推理。")
+    if bool(cfg.get("PRIOR_SKIN_MASK_POOL", False)):
+        raise SystemExit("该 checkpoint 启用了 B2（skin-mask pooling），CFD 无场景 mask → 拒绝推理。")
+    if bool(cfg.get("PRIOR_ILLUMINANT_FILM", False)):
+        raise SystemExit("该 checkpoint 启用了 B3（Illuminant FiLM），CFD 无 stat_features → 拒绝推理。")
+    if str(cfg.get("PRIOR_COLOR_ADAPTER", "none")).lower() != "none" or bool(cfg.get("PRIOR_COLOR_RESIDUAL", False)):
+        raise SystemExit("该 checkpoint 启用了 B1（color adapter / residual），CFD 无 phase1 条件 → 拒绝推理。")
     _apply_model_variant_overrides(cfg)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = N.create_model(cfg, model_variant=str(cfg.get("MODEL_VARIANT", a.model_variant))).to(device)
     from predict_p.b1_options import require_match
     require_match(cfg, state)
-    missing, unexpected = model.load_state_dict(sd, strict=False)
-    missing = [k for k in missing if not k.startswith("criterion")]
+    # 5) 严格加载（审计：strict=True，不再 strict=False + 只打 missing 数量）
+    try:
+        model.load_state_dict(sd, strict=True)
+    except RuntimeError as e:
+        raise SystemExit(f"严格加载失败（ckpt 与恢复配置不匹配）：{e}")
     print(f"[ckpt] {ckpt.parent.parent.name}  epoch={state.get('epoch')}  "
-          f"missing={len(missing)} unexpected={len(unexpected)}  has_centers={has_centers}")
-    if missing or unexpected:
-        print("  missing[:6]   :", missing[:6])
-        print("  unexpected[:6]:", unexpected[:6])
-        raise SystemExit("ckpt 与 flag 不匹配，结果会无效，已中止")
+          f"strict=OK  has_centers={has_centers}  MODEL_NAME={ck_name or '?'}")
     model.eval()
+    # 6) untrained heads 记录（审计：未训练头不能进相关性）—— 从同目录 best_metrics.json 读
+    untrained = []
+    bm_path = Path(str(ckpt)).parent.parent / "results" / "best_metrics.json"
+    try:
+        import json as _json
+        untrained = list(_json.loads(Path(bm_path).read_text(encoding="utf-8")).get("untrained_heads", []))
+    except Exception:
+        untrained = []
+    if untrained:
+        print(f"[untrained] {len(untrained)} 个头未训练，将被标注并在 cfd_holdout 中排除: {untrained}")
 
     # ---------------- data
     samples = collect_samples(cfd_root, cfd_nations, a.expr)

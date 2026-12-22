@@ -125,10 +125,26 @@ def load_predictions(pred_dir: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def _load_untrained(pred_dir: Path) -> set:
+    """从 infer_cfd 输出目录的 upper/dir 或 ckpt 同级的 best_metrics.json 读 untrained_heads。"""
+    import json
+    # pred_dir 形如 .../ICME_ablation_xxx/predict_p_AS ；best_metrics.json 在 ckpt 的 results 下，
+    # 但这里给的是 output 根下的（infer_cfd 的 out_dir），所以再找 find
+    hits = list(pred_dir.glob("best_metrics.json")) + list(pred_dir.glob("results/best_metrics.json"))
+    for h in hits:
+        try:
+            d = json.loads(h.read_text(encoding="utf-8"))
+            return set(d.get("untrained_heads", []))
+        except Exception:  # noqa: BLE001
+            pass
+    return set()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pred-dir", required=True, help="infer_cfd.py 输出目录（含 cfd_predictions.xlsx）")
     ap.add_argument("--norming", default="/root/autodl-tmp/cfd/CFD_norming_data.csv")
+    ap.add_argument("--untrained", default=None, help="逗号分隔未训练头（默认自动从 best_metrics.json 读）")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
 
@@ -137,14 +153,44 @@ def main() -> None:
     df_norm = pd.read_csv(a.norming)
     df_norm["_target"] = df_norm["Target"].map(_norm_target)
 
+    # 未训练头（审计 2026-12-21 再审）：CA=02/04；AF/SA=02/04/09/10；AS 无
+    untrained = set(a.untrained.split(",")) if a.untrained else _load_untrained(pred_dir)
+    if not untrained:
+        # 从同辈 predict_p_*/ 的 best_metrics 推断（按 _nation → race 选）
+        nats = set(df_pred["_nation"].unique()) if "_nation" in df_pred.columns else set()
+        race = None
+        for n in nats:
+            if n in ("AF","AM"): race = "AS"
+            elif n in ("BF","BM"): race = "AF"
+            elif n in ("LF","LM"): race = "SA"
+            elif n in ("WF","WM"): race = "CA"
+        if race:
+            sib = pred_dir.parent / f"predict_p_{race}" / "results" / "best_metrics.json"
+            if sib.is_file():
+                try:
+                    import json as _j
+                    untrained = set(_j.loads(sib.read_text(encoding="utf-8")).get("untrained_heads", []))
+                except Exception:  # noqa: BLE001
+                    untrained = set()
+    if untrained:
+        print(f"[untrained] 排除 {len(untrained)} 个未训练头（不进相关性）: {sorted(untrained)}")
+
     # P0 修正（审计 2026-12-21）：
     #  - 先只取「中性 -N」的预测（表情多的身份会让权重更大）
-    #  - 一身份一条（去重）+ 与 norming 一对一合并
+    #  - 一身份一条：重复必须先**报告**，不能静默 keep-first（再审意见）
     if "图片名" in df_pred.columns:
         df_pred = df_pred[df_pred["图片名"].astype(str).str.endswith("-N")].copy()
     n_pred_before = len(df_pred)
+    dup = int(df_pred["_target"].duplicated().sum())
+    if dup:
+        dups = df_pred.loc[df_pred["_target"].duplicated(keep=False), ["_target", "图片名"]].drop_duplicates()
+        print(f"[dup] 存在 {dup} 条重复 Target（同身份多条 -N 预测），列前 10:"); print(dups.head(10).to_string(index=False))
+        raise SystemExit("存在重复身份预测，请先核查（不静默丢弃）。")
     df_pred = df_pred.drop_duplicates(subset=["_target"], keep="first")
-    df_norm = df_norm.drop_duplicates(subset=["_target"], keep="first")
+    dupn = int(df_norm["_target"].duplicated().sum())
+    if dupn:
+        print(f"[dup] norming 有 {dupn} 条重复 Target，列前 10:"); print(df_norm.loc[df_norm["_target"].duplicated(keep=False), "_target"].head(10).to_string(index=False))
+        raise SystemExit("norming 存在重复 Target，请先核查。")
     n_nations = df_pred["_nation"].nunique() if "_nation" in df_pred.columns else 0
 
     merged = df_pred.merge(df_norm[["_target"] + [c for c in df_norm.columns if c.endswith("_mean")]],
@@ -158,6 +204,9 @@ def main() -> None:
         pcol = f"score_{attr}"
         if pcol not in merged.columns:
             print(f"[skip] {attr}: 预测里没有 {pcol}")
+            continue
+        if attr in untrained:
+            print(f"[skip] {attr}: 未训练头（untrained_heads），不进相关性")
             continue
         for c in cfd_cols:
             if c not in merged.columns:
@@ -177,7 +226,7 @@ def main() -> None:
             rrows = []
             for attr, cfd_cols in ATTR_TO_CFD.items():
                 pcol = f"score_{attr}"
-                if pcol not in sub.columns:
+                if pcol not in sub.columns or attr in untrained:
                     continue
                 for c in cfd_cols:
                     if c not in sub.columns:
