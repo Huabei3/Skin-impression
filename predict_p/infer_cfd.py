@@ -332,6 +332,19 @@ def main() -> None:
             if CFD_TO_DSKIN[n] != a.race_ckpt:
                 raise SystemExit(f"对齐错误：CFD {n} 应使用 dskin {CFD_TO_DSKIN[n]} 的 ckpt，"
                                  f"但你给的是 {a.race_ckpt}")
+    # P0（审计 2026-12-21 再审）：省略 --cfd-nations 时不能再选「全部人群」——
+    # 只用与该 race 对应的 CFD 族裔（AF/AM→AS, BF/BM→AF, LF/LM→SA, WF/WM→CA）。
+    # LF/LM（Latino）与 SA 的映射本身有争议（审计：LF/LM 不应自动当 SA）→ 默认排除。
+    _EXCLUDE_NATIONS = {"LF", "LM"}
+    if not cfd_nations:
+        cfd_nations = {n for n, race in CFD_TO_DSKIN.items()
+                       if race == a.race_ckpt and n not in _EXCLUDE_NATIONS}
+        if not cfd_nations:
+            raise SystemExit(
+                f"race={a.race_ckpt} 没有可用的 CFD 族裔（LF/LM 映射到 SA 已被默认排除）→ "
+                f"请显式 --cfd-nations 指定，或改用其他 race 的 ckpt。")
+        print(f"[nations] 未指定 --cfd-nations，按 race={a.race_ckpt} 自动选: {sorted(cfd_nations)}"
+              f"（已排除 LF/LM）")
 
     out_dir = Path(a.output_root) / a.exp_name / f"predict_p_{a.race_ckpt}"
     (out_dir / "results").mkdir(parents=True, exist_ok=True)
