@@ -461,6 +461,12 @@ class FacialPreferenceDataset(Dataset):
                 if not global_rgb_path.exists():
                     if getattr(self, 'phase1', None) is not None:
                         raise FileNotFoundError(global_rgb_path)
+                    if getattr(self, '_skin_mask_pool', False):
+                        # 审计 2026-12-21：global 图缺失却回落到 face 时，场景级 mask 的坐标会错配
+                        # （mask 是场景图尺寸/位置，不是人脸图）→ 直接报错而不是静默混用
+                        raise FileNotFoundError(
+                            f"global_rgb 缺失但开启了 B2（skin_mask）：{global_rgb_path}；"
+                            f"场景 mask 与 face 图坐标不对齐，拒绝回落")
                     logger.warning(f"Global RGB file not found: {global_rgb_path}, fallback to face_rgb_path")
                     global_rgb_path = face_rgb_path
                 
