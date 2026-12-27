@@ -101,6 +101,36 @@ def _spearman(x, y):
     return r, n
 
 
+def _kendall(x, y):
+    """Kendall tau-b（秩相关，2.1 指标）。"""
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    m = np.isfinite(x) & np.isfinite(y)
+    x, y = x[m], y[m]
+    n = len(x)
+    if n < 3:
+        return float("nan"), n
+    try:
+        from scipy.stats import kendalltau
+        r = float(kendalltau(x, y).statistic)
+    except Exception:  # noqa: BLE001
+        r = float("nan")
+    return r, n
+
+
+def _lin_rescale_rmse(x, y):
+    """2.1 线性重标定：在目标数据集上拟合 y' = a·x + b（只解释尺度，不算作弊），
+    再报 RMSE。返回 (a, b, rmse)。"""
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    m = np.isfinite(x) & np.isfinite(y)
+    x, y = x[m], y[m]
+    if len(x) < 3:
+        return float("nan"), float("nan"), float("nan")
+    a, b = np.polyfit(x, y, 1)
+    pred = a * x + b
+    rmse = float(np.sqrt(np.mean((pred - y) ** 2)))
+    return float(a), float(b), rmse
+
+
 def load_predictions(pred_dir: Path) -> pd.DataFrame:
     """读 infer_cfd.py 输出的 cfd_predictions.xlsx（每个 cfd_nation 一个 sheet）。
     合并成一个 DataFrame，并解析出 target key。"""
@@ -214,9 +244,15 @@ def main() -> None:
                 continue
             r, n = _pearson(merged[pcol], merged[c])
             rho, _ = _spearman(merged[pcol], merged[c])
+            tau, _ = _kendall(merged[pcol], merged[c])
+            a_ls, b_ls, rmse_ls = _lin_rescale_rmse(merged[pcol], merged[c])
             rows.append({"attribute": attr, "cfd_column": c,
-                         "pearson_r": round(r, 4), "spearman_rho": round(rho, 4), "n": n})
-            print(f"  {attr:20s} -> {c:22s} r={r:.4f} rho={rho:.4f} n={n}")
+                         "pearson_r": round(r, 4), "spearman_rho": round(rho, 4),
+                         "kendall_tau": round(tau, 4),
+                         "lin_a": round(a_ls, 4), "lin_b": round(b_ls, 4),
+                         "lin_rescale_rmse": round(rmse_ls, 4), "n": n})
+            print(f"  {attr:20s} -> {c:22s} r={r:.4f} rho={rho:.4f} tau={tau:.4f} "
+                  f"linRMSE={rmse_ls:.4f} n={n}")
 
     summary = pd.DataFrame(rows)
     out = Path(a.out) if a.out else pred_dir / "cfd_holdout_result.xlsx"
@@ -233,8 +269,13 @@ def main() -> None:
                         continue
                     r, n = _pearson(sub[pcol], sub[c])
                     rho, _ = _spearman(sub[pcol], sub[c])
+                    tau, _ = _kendall(sub[pcol], sub[c])
+                    a_ls, b_ls, rmse_ls = _lin_rescale_rmse(sub[pcol], sub[c])
                     rrows.append({"attribute": attr, "cfd_column": c,
-                                  "pearson_r": round(r, 4), "spearman_rho": round(rho, 4), "n": n})
+                                  "pearson_r": round(r, 4), "spearman_rho": round(rho, 4),
+                                  "kendall_tau": round(tau, 4),
+                                  "lin_a": round(a_ls, 4), "lin_b": round(b_ls, 4),
+                                  "lin_rescale_rmse": round(rmse_ls, 4), "n": n})
             pd.DataFrame(rrows).to_excel(w, sheet_name=f"PerNation_{nation}"[:31], index=False)
         # 分布合理性（路子 B）
         dist = []
