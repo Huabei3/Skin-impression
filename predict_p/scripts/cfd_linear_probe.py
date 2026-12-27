@@ -122,10 +122,9 @@ def main() -> None:
     torch.manual_seed(a.seed); np.random.seed(a.seed)
 
     cfd_nations = {s.strip().upper() for s in a.cfd_nations.split(",")} if a.cfd_nations else None
-    if cfd_nations:
-        for n in cfd_nations:
-            if CFD_TO_DSKIN.get(n) != a.race_ckpt:
-                raise SystemExit(f"CFD {n} 应使用 {CFD_TO_DSKIN.get(n)} ckpt，你给 {a.race_ckpt}")
+    # P0 修正（审计 2026-12-27）：与 infer_cfd 主入口一致 —— 省略时按 race 自动选（排除 LF/LM）
+    from predict_p.infer_cfd import default_nations_for_race
+    cfd_nations = default_nations_for_race(a.race_ckpt, cfd_nations)
 
     ckpt = Path(a.resume)
     state = torch.load(str(ckpt), map_location="cpu")
@@ -137,6 +136,17 @@ def main() -> None:
     cfg["MULTI_HEAD"] = True
     cfg.setdefault("MODEL", {}).setdefault("face_stream", {})["rgb_pretrained"] = False
     cfg["MODEL"].setdefault("global_stream", {})["pretrained"] = False
+    # P0 修正（审计 2026-12-27）：核对 MODEL_NAME 与 race；拒绝缺条件的 B1/B2/B3/stat_stream
+    ck_name = str(ck_cfg.get("MODEL_NAME", "") or "")
+    if ck_name and not ck_name.endswith(f"_{a.race_ckpt}"):
+        raise SystemExit(f"MODEL_NAME={ck_name} 与 --race-ckpt={a.race_ckpt} 不一致")
+    for k, tag in (("ABLATION_STAT_STREAM", "stat_stream"),
+                   ("PRIOR_SKIN_MASK_POOL", "B2 skin-mask"),
+                   ("PRIOR_ILLUMINANT_FILM", "B3 illum-film")):
+        if bool(cfg.get(k, False)):
+            raise SystemExit(f"该 ckpt 启用了 {tag}，CFD 无同定义条件 → 拒绝")
+    if str(cfg.get("PRIOR_COLOR_ADAPTER", "none")).lower() != "none" or bool(cfg.get("PRIOR_COLOR_RESIDUAL", False)):
+        raise SystemExit("该 ckpt 启用了 B1（color adapter / residual），CFD 无 phase1 条件 → 拒绝")
     _apply = getattr(__import__("predict_p.test_only", fromlist=["_apply_model_variant_overrides"]),
                      "_apply_model_variant_overrides", None)
     if _apply:
@@ -155,6 +165,8 @@ def main() -> None:
     def _hook(_m, _inp, out):
         feats["fused"] = out.detach()
 
+    if bool(cfg.get("ABLATION_FACE_ONLY", False)):
+        raise SystemExit("该 ckpt 是 face_only（无 fusion 路径）→ hook 抓不到 fused，拒绝")
     h = model.fusion.register_forward_hook(_hook)
 
     samples = collect_samples(Path(a.cfd_root), cfd_nations, None)
@@ -162,8 +174,16 @@ def main() -> None:
     samples = [s for s in samples if str(s[2]).endswith("-N")]
     print(f"[data] {len(samples)} 张 -N  mode={a.mode} nshot={a.nshot}")
 
-    tf = T.Compose([T.Resize((224, 224)), T.ToTensor(),
-                    T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
+    # P0 修正（审计 2026-12-27）：预处理与训练一致 = pad（等比缩放+补边），不是 T.Resize 拉伸
+    from predict_p.data.dataset import _resize_keep_aspect
+    _sz = tuple(cfg.get("FACE_INPUT_SIZE", (224, 224)))
+    _resize_mode = str(cfg.get("IMAGE_RESIZE_MODE", "pad")).lower().strip()
+    if _resize_mode == "pad":
+        tf = T.Compose([T.Lambda(lambda im: _resize_keep_aspect(im, _sz)), T.ToTensor(),
+                        T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
+    else:
+        tf = T.Compose([T.Resize(_sz), T.ToTensor(),
+                        T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
     loader = DataLoader(CFDDataset(samples, tf, "face-mean"), batch_size=a.batch_size,
                         shuffle=False, num_workers=a.num_workers, pin_memory=True,
                         collate_fn=collate_drop_none)
@@ -180,14 +200,18 @@ def main() -> None:
             all_idx.append(idxs.numpy())
     h.remove()
     X = np.concatenate(all_feats); idx = np.concatenate(all_idx)
+    # P0 修正（审计 2026-12-27）：按 idx 回取身份（不假定样本顺序 == batch 顺序）
+    _order = np.argsort(idx)
+    X = X[_order]; idx = idx[_order]
     print(f"[feat] X={X.shape}")
 
     # 目标：CFD norming
     df_norm = pd.read_csv(a.norming)
     df_norm["_target"] = df_norm["Target"].map(_norm_target)
-    df_norm = df_norm.drop_duplicates("_target", keep="first")
-    target_of = [s[2] for s in samples]
-    tkeys = [_norm_target(t) for t in target_of]
+    if df_norm["_target"].duplicated().any():
+        raise SystemExit("norming 有重复 Target，中止（不静默 keep-first）")
+    # P0 修正：按 idx 回取身份（samples[idx]），而不是假定 samples 顺序
+    tkeys = [_norm_target(samples[i][2]) for i in idx]
 
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     Xt = torch.tensor(X, dtype=torch.float32)
@@ -209,8 +233,12 @@ def main() -> None:
                 if a.mode == "fewshot":
                     # 2.2 few-shot：只用 n-shot 训练样本（按固定 seed 抽）
                     tr_idx = np.where(tr)[0]
+                    if a.nshot > len(tr_idx):
+                        raise SystemExit(
+                            f"nshot={a.nshot} 超过训练池 {len(tr_idx)}（fold {k}）→ 不能静默缩小；"
+                            f"请改小 --nshot")
                     rng = np.random.RandomState(a.seed + k)
-                    sel = rng.choice(tr_idx, size=min(a.nshot, len(tr_idx)), replace=False)
+                    sel = rng.choice(tr_idx, size=a.nshot, replace=False)
                     tr_sel = np.zeros(len(yi), dtype=bool); tr_sel[sel] = True
                     tr = tr_sel
                 head = nn.Linear(Xi.shape[1], 1).to(dev)
@@ -232,7 +260,11 @@ def main() -> None:
                          "kendall_tau": round(tau, 4), "lin_rescale_rmse": round(lin, 4)})
             print(f"  {attr:20s} -> {c:22s} r={r:.4f} rho={rho:.4f} tau={tau:.4f} linRMSE={lin:.4f} n={ok.sum()}")
 
-    out = Path(a.out) if a.out else ckpt.parent.parent / "results" / "cfd_linear_probe.xlsx"
+    if a.out:
+        out = Path(a.out)
+    else:
+        tag = "linear" if a.mode == "linear" else f"fewshot{a.nshot}"
+        out = ckpt.parent.parent / "results" / f"cfd_linear_probe_{tag}_seed{a.seed}.xlsx"
     sheet = "LinearProbe" if a.mode == "linear" else f"FewShot_{a.nshot}"
     with pd.ExcelWriter(out, engine="openpyxl") as w:
         pd.DataFrame(rows).to_excel(w, sheet_name=sheet, index=False)

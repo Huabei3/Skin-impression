@@ -118,8 +118,13 @@ def _kendall(x, y):
 
 
 def _lin_rescale_rmse(x, y):
-    """2.1 线性重标定：在目标数据集上拟合 y' = a·x + b（只解释尺度，不算作弊），
-    再报 RMSE。返回 (a, b, rmse)。"""
+    """2.1 线性重标定：在目标数据集上拟合 y' = a·x + b，再报 RMSE。返回 (a, b, rmse)。
+
+    ⚠️ 口径（审计 2026-12-27）：这是「**目标集内、同样本、带截距**」的拟合残差，
+    不是独立外推/校准成绩 —— 对非恒定输入有 RMSE_fit = std(y)·sqrt(1 − r²)，
+    所以 r 低时残差大、r=±1 时残差=0（正负等价）。只能作「描述统计」。
+    若要在论文里主张「校准后预测性能」，需用**独立校准身份**（或在每折训练侧拟合）。
+    """
     x = np.asarray(x, float); y = np.asarray(y, float)
     m = np.isfinite(x) & np.isfinite(y)
     x, y = x[m], y[m]
@@ -155,6 +160,34 @@ def load_predictions(pred_dir: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def _load_untrained_checked(pred_dir: Path, df_pred) -> tuple:
+    """返回 (untrained_set, 来源是否找到). 找不到 → (set(), False)（调用方报错）。"""
+    import json
+    cands = []
+    # 同辈 predict_p_*/results/best_metrics.json（按 nation → race）
+    nats = set(df_pred["_nation"].unique()) if "_nation" in df_pred.columns else set()
+    race = None
+    for n in nats:
+        if n in ("AF", "AM"): race = "AS"
+        elif n in ("BF", "BM"): race = "AF"
+        elif n in ("LF", "LM"): race = "SA"
+        elif n in ("WF", "WM"): race = "CA"
+    if race:
+        cands.append(pred_dir.parent / f"predict_p_{race}" / "results" / "best_metrics.json")
+    # pred_dir 内的 best_metrics（若用户自己放了）
+    cands.append(pred_dir / "results" / "best_metrics.json")
+    cands.append(pred_dir / "best_metrics.json")
+    for h in cands:
+        if h.is_file():
+            try:
+                d = json.loads(h.read_text(encoding="utf-8"))
+                if "untrained_heads" in d:
+                    return set(d.get("untrained_heads") or []), True
+            except Exception:  # noqa: BLE001
+                continue
+    return set(), False
+
+
 def _load_untrained(pred_dir: Path) -> set:
     """从 infer_cfd 输出目录的 upper/dir 或 ckpt 同级的 best_metrics.json 读 untrained_heads。"""
     import json
@@ -183,25 +216,17 @@ def main() -> None:
     df_norm = pd.read_csv(a.norming)
     df_norm["_target"] = df_norm["Target"].map(_norm_target)
 
-    # 未训练头（审计 2026-12-21 再审）：CA=02/04；AF/SA=02/04/09/10；AS 无
-    untrained = set(a.untrained.split(",")) if a.untrained else _load_untrained(pred_dir)
-    if not untrained:
-        # 从同辈 predict_p_*/ 的 best_metrics 推断（按 _nation → race 选）
-        nats = set(df_pred["_nation"].unique()) if "_nation" in df_pred.columns else set()
-        race = None
-        for n in nats:
-            if n in ("AF","AM"): race = "AS"
-            elif n in ("BF","BM"): race = "AF"
-            elif n in ("LF","LM"): race = "SA"
-            elif n in ("WF","WM"): race = "CA"
-        if race:
-            sib = pred_dir.parent / f"predict_p_{race}" / "results" / "best_metrics.json"
-            if sib.is_file():
-                try:
-                    import json as _j
-                    untrained = set(_j.loads(sib.read_text(encoding="utf-8")).get("untrained_heads", []))
-                except Exception:  # noqa: BLE001
-                    untrained = set()
+    # 未训练头（审计 2026-12-27 P1）：
+    #   - 有 --untrained → 用它（去空格、校验名字）
+    #   - 否则读 best_metrics.json；**读不到 → 报错**（不能把「不知道」当成「没有 untrained」）
+    from_txt = bool(a.untrained)
+    untrained = set(x.strip() for x in a.untrained.split(",") if x.strip()) if from_txt else set()
+    if not from_txt:
+        untrained, src_ok = _load_untrained_checked(pred_dir, df_pred)
+        if not src_ok:
+            raise SystemExit(
+                "找不到 untrained_heads 来源（best_metrics.json）：无法判断哪些头未训练 → "
+                "请显式 --untrained a,b（空集也要显式给 --untrained '' 表示确认无未训练头）")
     if untrained:
         print(f"[untrained] 排除 {len(untrained)} 个未训练头（不进相关性）: {sorted(untrained)}")
 
@@ -242,10 +267,20 @@ def main() -> None:
             if c not in merged.columns:
                 print(f"[skip] {attr} -> {c}: norming 里没有该列")
                 continue
+            _pv = np.asarray(merged[pcol], float); _yv = np.asarray(merged[c], float)
+            if not (np.isfinite(_pv) & np.isfinite(_yv)).any():
+                print(f"  [skip] {attr}: {pcol} 无有限值")
+                continue
+            if np.nanstd(_pv) == 0:
+                print(f"  [skip] {attr}: {pcol} 为常数（无法算 r/重标定）")
+                continue
             r, n = _pearson(merged[pcol], merged[c])
             rho, _ = _spearman(merged[pcol], merged[c])
             tau, _ = _kendall(merged[pcol], merged[c])
-            a_ls, b_ls, rmse_ls = _lin_rescale_rmse(merged[pcol], merged[c])
+            try:
+                a_ls, b_ls, rmse_ls = _lin_rescale_rmse(merged[pcol], merged[c])
+            except Exception:  # noqa: BLE001
+                a_ls = b_ls = rmse_ls = float("nan")
             rows.append({"attribute": attr, "cfd_column": c,
                          "pearson_r": round(r, 4), "spearman_rho": round(rho, 4),
                          "kendall_tau": round(tau, 4),
@@ -254,10 +289,21 @@ def main() -> None:
             print(f"  {attr:20s} -> {c:22s} r={r:.4f} rho={rho:.4f} tau={tau:.4f} "
                   f"linRMSE={rmse_ls:.4f} n={n}")
 
+    if not rows:
+        raise SystemExit("Summary 为空（无可评属性）→ 不写空表")
     summary = pd.DataFrame(rows)
     out = Path(a.out) if a.out else pred_dir / "cfd_holdout_result.xlsx"
     with pd.ExcelWriter(out, engine="openpyxl") as w:
         summary.to_excel(w, sheet_name="Summary", index=False)
+        # 口径说明 sheet（审计 2026-12-27）：lin_rescale_rmse 是「目标集内、同样本、带截距」
+        note = pd.DataFrame([
+            {"field": "lin_rescale_rmse",
+             "meaning": "目标集内、同样本、带截距的线性重标定残差（非独立校准/外推成绩）"},
+            {"field": "pearson_r / spearman_rho / kendall_tau",
+             "meaning": "描述统计（有符号）；r 低时重标定残差必然大（RMSE_fit=std(y)*sqrt(1-r^2)）"},
+            {"field": "untrained_heads", "meaning": "未训练头已从 Summary/PerNation 排除"},
+        ])
+        note.to_excel(w, sheet_name="FieldNotes", index=False)
         for nation, sub in merged.groupby("_nation", sort=True):
             rrows = []
             for attr, cfd_cols in ATTR_TO_CFD.items():

@@ -122,6 +122,24 @@ def mean_lab_masked(orig_img: Image.Image, mask_path: Path) -> tuple[float, floa
 
 
 # ----------------------------------------------------------------- 数据
+def default_nations_for_race(race_ckpt: str, cfd_nations: set[str] | None = None) -> set[str]:
+    """CFD 族裔默认选择：省略 --cfd-nations 时按 race 自动选（AF/AM→AS,…, 排除 LF/LM）。
+    2.2/2.3 脚本与主推理入口共用这一条规则。"""
+    if cfd_nations:
+        bad = cfd_nations - set(CFD_TO_DSKIN)
+        if bad:
+            raise SystemExit(f"未知 CFD 族裔: {sorted(bad)}")
+        for n in cfd_nations:
+            if CFD_TO_DSKIN[n] != race_ckpt:
+                raise SystemExit(f"对齐错误：CFD {n} 应使用 {CFD_TO_DSKIN[n]} 的 ckpt，你给 {race_ckpt}")
+        return cfd_nations
+    _EXCLUDE = {"LF", "LM"}
+    out = {n for n, race in CFD_TO_DSKIN.items() if race == race_ckpt and n not in _EXCLUDE}
+    if not out:
+        raise SystemExit(f"race={race_ckpt} 没有可用 CFD 族裔（LF/LM 已排除）→ 显式 --cfd-nations")
+    return out
+
+
 def collect_samples(cfd_root: Path, cfd_nations: set[str] | None, expr: str | None):
     out = []
     for subj_dir in sorted(p for p in cfd_root.iterdir() if p.is_dir()):

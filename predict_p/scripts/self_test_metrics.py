@@ -74,11 +74,28 @@ def main() -> None:
     raw_sheets = [s for s in xl.sheet_names if s.startswith("RawData")]
     print(f"[xlsx] sheets={len(xl.sheet_names)} RawData={raw_sheets[:3]}...")
 
+    # P1 修正（审计 2026-12-27）：排除 untrained 头 —— 从 Overall_{attr} 里找 "N/A (untrained"
+    untrained_attrs = set()
+    for sh in xl.sheet_names:
+        if sh.startswith("Overall_"):
+            try:
+                d = pd.read_excel(xl, sheet_name=sh)
+                txt = " ".join(str(v) for v in d.to_numpy().ravel())
+                if "untrained" in txt.lower() or "N/A (untrained" in txt:
+                    untrained_attrs.add(sh[len("Overall_"):])
+            except Exception:  # noqa: BLE001
+                pass
+    if untrained_attrs:
+        print(f"[untrained] 跳过 {len(untrained_attrs)} 个未训练头: {sorted(untrained_attrs)}")
+
     rows = []
     for s in raw_sheets:
         if s == "RawData":     # 单头总表，跳过（multi-head 有 RawData_{attr}）
             continue
         attr = s[len("RawData_"):]
+        if attr in untrained_attrs:
+            print(f"[skip] {attr}: untrained 头（Overall 标 N/A）")
+            continue
         df = pd.read_excel(xl, sheet_name=s)
         if "pred" not in df.columns or "target" not in df.columns:
             print(f"[skip] {s}: no pred/target")
@@ -101,6 +118,8 @@ def main() -> None:
         print(f"  {attr:20s} n={ok.sum():4d} r={rows[-1]['pearson_r']:.4f} rho={rows[-1]['spearman_rho']:.4f} "
               f"tau={rows[-1]['kendall_tau']:.4f} linRMSE={rows[-1]['lin_rescale_rmse']:.4f}")
 
+    if not rows:
+        raise SystemExit("Summary 为空（无 RawData_{attr} 可评）→ 不写空表")
     out = Path(a.out) if a.out else Path(a.xlsx).with_name("self_test_metrics.xlsx")
     with pd.ExcelWriter(out, engine="openpyxl") as w:
         pd.DataFrame(rows).to_excel(w, sheet_name="Summary", index=False)
