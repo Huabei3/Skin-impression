@@ -113,6 +113,10 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=1e-2)
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--mode", choices=["linear", "fewshot"], default="linear",
+                    help="linear=全数据 5-fold OOF 线性头；fewshot=每折仅用 n-shot 训练样本")
+    ap.add_argument("--nshot", type=int, default=10,
+                    help="fewshot 模式每折的训练样本数（TODO 建议 10 / 100）")
     a = ap.parse_args()
 
     torch.manual_seed(a.seed); np.random.seed(a.seed)
@@ -156,7 +160,7 @@ def main() -> None:
     samples = collect_samples(Path(a.cfd_root), cfd_nations, None)
     samples = [s for s in samples if s[3] is not None and s[4] is not None]
     samples = [s for s in samples if str(s[2]).endswith("-N")]
-    print(f"[data] {len(samples)} 张 -N")
+    print(f"[data] {len(samples)} 张 -N  mode={a.mode} nshot={a.nshot}")
 
     tf = T.Compose([T.Resize((224, 224)), T.ToTensor(),
                     T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])])
@@ -202,6 +206,13 @@ def main() -> None:
             oof = np.zeros(len(yi))
             for k in range(a.folds):
                 tr = fold != k; te = fold == k
+                if a.mode == "fewshot":
+                    # 2.2 few-shot：只用 n-shot 训练样本（按固定 seed 抽）
+                    tr_idx = np.where(tr)[0]
+                    rng = np.random.RandomState(a.seed + k)
+                    sel = rng.choice(tr_idx, size=min(a.nshot, len(tr_idx)), replace=False)
+                    tr_sel = np.zeros(len(yi), dtype=bool); tr_sel[sel] = True
+                    tr = tr_sel
                 head = nn.Linear(Xi.shape[1], 1).to(dev)
                 opt = torch.optim.Adam(head.parameters(), lr=a.lr)
                 Xtr, ytr = Xi[tr].to(dev), yi[tr].to(dev)
@@ -222,8 +233,9 @@ def main() -> None:
             print(f"  {attr:20s} -> {c:22s} r={r:.4f} rho={rho:.4f} tau={tau:.4f} linRMSE={lin:.4f} n={ok.sum()}")
 
     out = Path(a.out) if a.out else ckpt.parent.parent / "results" / "cfd_linear_probe.xlsx"
+    sheet = "LinearProbe" if a.mode == "linear" else f"FewShot_{a.nshot}"
     with pd.ExcelWriter(out, engine="openpyxl") as w:
-        pd.DataFrame(rows).to_excel(w, sheet_name="LinearProbe", index=False)
+        pd.DataFrame(rows).to_excel(w, sheet_name=sheet, index=False)
     print(f"[out] {out}")
 
 
