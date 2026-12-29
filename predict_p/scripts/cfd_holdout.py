@@ -177,6 +177,17 @@ def _load_untrained_checked(pred_dir: Path, df_pred) -> tuple:
     # pred_dir 内的 best_metrics（若用户自己放了）
     cands.append(pred_dir / "results" / "best_metrics.json")
     cands.append(pred_dir / "best_metrics.json")
+    # 关键：pred_dir 常在 output_cfd/... 下，ckpt 的 results 在 output/... 下（无 cfd 后缀）
+    # → 把路径里的 output_cfd 换成 output 再找
+    try:
+        pp = Path(str(pred_dir))
+        parts = list(pp.parts)
+        for i, seg in enumerate(parts):
+            if seg == "output_cfd":
+                cands.append(Path(*parts[:i], "output", *parts[i+1:]) / "results" / "best_metrics.json")
+                break
+    except Exception:  # noqa: BLE001
+        pass
     for h in cands:
         if h.is_file():
             try:

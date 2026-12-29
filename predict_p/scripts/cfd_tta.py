@@ -229,6 +229,10 @@ def main() -> None:
     if not np.array_equal(idx_no, idx_tta):
         raise SystemExit("TTA 前后 idx 不一致（丢图/顺序）")
 
+    # P0 修正（审计 2026-12-27）：列序必须来自 model.attribute_names（保存的属性顺序），
+    # 不能用 ATTR_TO_CFD 字典顺序索引十头张量（02/03/05/04 ≠ 01/02/03/04/05）。
+    attr_idx = {name: i for i, name in enumerate(getattr(model, "attribute_names", [])
+                                                 or cfg.get("ATTRIBUTE_HEAD_NAMES", []))}
     n_attr_cols = probs_no.shape[1]
     if len(attr_idx) != n_attr_cols:
         raise SystemExit(f"model.attribute_names ({len(attr_idx)}) != 预测列数 {n_attr_cols}")
@@ -237,10 +241,6 @@ def main() -> None:
     df_norm = df_norm.drop_duplicates("_target", keep="first")
     tkeys = [_norm_target(samples[i][2]) for i in idx_no]
 
-    # P0 修正（审计 2026-12-27）：列序必须来自 model.attribute_names（保存的属性顺序），
-    # 不能用 ATTR_TO_CFD 字典顺序索引十头张量（02/03/05/04 ≠ 01/02/03/04/05）。
-    attr_idx = {name: i for i, name in enumerate(getattr(model, "attribute_names", [])
-                                                 or cfg.get("ATTRIBUTE_HEAD_NAMES", []))}
     rows = []
     for attr, cols in ATTR_TO_CFD.items():
         if attr not in attr_idx:
