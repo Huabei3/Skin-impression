@@ -677,10 +677,16 @@ def main() -> None:
 
         if args.attribute_gt_dir is not None:
             config["ATTRIBUTE_GT_DIR"] = str(Path(args.attribute_gt_dir))
-        elif args.data_root is not None:
+        elif args.data_root is not None and args.gt_excel is None:
             config["ATTRIBUTE_GT_DIR"] = str(Path(args.data_root) / "gt")
         else:
             config["ATTRIBUTE_GT_DIR"] = str(Path(config["GT_EXCEL_PATH"]).parent)
+        if args.gt_excel and not args.attribute_gt_dir:
+            for name in config["ATTRIBUTE_HEAD_NAMES"]:
+                book = Path(config["ATTRIBUTE_GT_DIR"]) / f"toMax_gt_{name}.xlsx"
+                if not book.is_file():
+                    raise FileNotFoundError(book)
+
     config["NAN_HANDLING"] = args.nan_handling
     # ======================================
 
