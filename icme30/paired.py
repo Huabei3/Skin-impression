@@ -591,9 +591,53 @@ def external(a, manifest):
     dest.rename(final)
 
 
+def verify_smoke(a, d):
+    # Never lock or evaluate the short timing run.
+    rows = []
+    for idx, arch in zip((32, 33), ARCH):
+        r = list(d.itertuples(index=False))[idx]
+        check(
+            (r.race, r.outer, r.inner, r.seed, r.arch, r.epochs, r.steps)
+            == ("AS", "m05", "f04", 2024, arch, 4, 1152),
+            "unexpected smoke plan",
+        )
+        v = validated(a.out, r, a.provenance)
+        c = config(a, r)
+        check(signature(fixed(c)) == v["config"], "effective configuration changed")
+        curve = pd.read_csv(a.out / r.run / "curve.csv", float_precision="round_trip")
+        io.verify_best(a.out / v["checkpoint"], curve.to_dict("records"), c)
+        events = [
+            json.loads(line)
+            for line in (a.out / r.run / "numerics.jsonl").read_text().splitlines()
+        ]
+        check(
+            all(e["event"] == "pearson_skipped" for e in events),
+            "numerical failure logged",
+        )
+        hits = [
+            e
+            for e in events
+            if e["epoch"] == 3
+            and e["batch"] == 163
+            and any(
+                h["head"] == 6 and h["valid"] == 9 and "target" in h["reason"]
+                for h in e["heads"]
+            )
+        ]
+        check(hits, "missing AS trigger")
+        rows.append((v, hits[-1]["keys"]))
+        print(r.run, v["actual"], v["skipped"], v["seconds"], "seconds")
+    for field in ("config", "initial", "first", "split_hash"):
+        check(rows[0][0][field] == rows[1][0][field], field)
+    check(rows[0][1] == rows[1][1], "trigger batch keys")
+    print("AS smoke PASS")
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("action", choices=["plan", "check", "run", "select", "test"])
+    p.add_argument(
+        "action", choices=["plan", "check", "run", "select", "test", "verify-smoke"]
+    )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--gt", type=Path, required=True)
     p.add_argument("--data", type=Path, default=Path("/root/autodl-tmp"))
@@ -638,6 +682,8 @@ def main():
         )
     if a.action in ("check", "run"):
         check(a.provenance["runtime"] == io.runtime(), "runtime changed")
+    if a.action == "verify-smoke":
+        return verify_smoke(a, d)
     if a.action == "select":
         with io.exclusive(root, "selection"):
             return select(root, d)
