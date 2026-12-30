@@ -238,7 +238,7 @@ def _apply_loso_strict_overrides(config: dict, race: str, fold_model: str,
     config["LOSO_INNER_FOLD"] = inner
 
 
-def main() -> None:
+def main(argv=None, *, config_only=False):
     _ensure_repo_on_path()
 
     from predict_p.config import Config
@@ -502,7 +502,7 @@ def main() -> None:
     from predict_p.b1_options import add_options, configure
     add_options(parser)
     parser.add_argument('--seed', type=int, default=None)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     config = Config.get_config_dict()
     # 云端数据路径覆盖
@@ -699,6 +699,8 @@ def main() -> None:
         if not 0 <= args.seed < 2**32:
             raise ValueError('--seed must be in [0, 2**32)')
         config['RANDOM_SEED'] = args.seed
+    if config_only:
+        return config
     torch.manual_seed(config["RANDOM_SEED"])
     np.random.seed(config["RANDOM_SEED"])
     if torch.cuda.is_available():

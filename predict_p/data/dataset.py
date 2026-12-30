@@ -195,6 +195,8 @@ class FacialPreferenceDataset(Dataset):
                     continue
                 _xls = pd.ExcelFile(_fp)
                 for _sh in _xls.sheet_names:
+                    if isinstance(allowed_scenes, list) and allowed_scenes and all(re.fullmatch(r"[fm]\d{2}[ir]", str(k)) for k in allowed_scenes) and _sh not in allowed_scenes:
+                        continue
                     _df = pd.read_excel(_xls, sheet_name=_sh)
                     if _df.shape[1] < 5:
                         continue

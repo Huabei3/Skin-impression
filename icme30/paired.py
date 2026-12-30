@@ -1,0 +1,515 @@
+﻿"""Exploratory architecture comparison. No evaluation before selection."""
+
+import argparse, json, hashlib, random, time, itertools
+from pathlib import Path
+import numpy as np, pandas as pd
+import torch
+from .lut import digest, check
+from predict_p.train import _RACE_CONFIG
+
+ARCH = ("gated", "se_gated")
+KEY = ["version", "race", "outer", "inner", "seed"]
+
+
+def signature(obj):
+    return hashlib.sha256(
+        json.dumps(obj, sort_keys=True, default=str).encode()
+    ).hexdigest()
+
+
+def version(gt):
+    files = sorted(gt.glob("toMax_gt*.xlsx"))
+    check(len(files) == 11, "need 11 books")
+    return signature({p.name: digest(p) for p in files})
+
+
+def split(race, outer, inner, keys):
+    check(outer != inner, "identity overlap")
+    d = pd.DataFrame(dict(image=keys))
+    d["race"] = race
+    d["outer"] = outer
+    d["inner"] = inner
+    d["identity"] = d.image.str[:3]
+    d["scene"] = d.image.str[:-3]
+    d["role"] = np.select(
+        [d.identity == outer, d.scene == inner + "rrs02", d.identity == inner],
+        ["test", "val", "exclude"],
+        default="train",
+    )
+    d["reason"] = np.where(d.role == "exclude", "inner except rs02", "")
+    check(
+        not d.image.duplicated().any() and d.groupby("scene").size().eq(33).all(),
+        "incomplete scene",
+    )
+    check(
+        d[d.role != "exclude"].groupby("identity").role.nunique().eq(1).all(),
+        "identity overlap",
+    )
+    check(
+        (d.role == "val").sum() == 33 and (d.role == "test").sum() == 1155, "holdouts"
+    )
+    return d
+
+
+def plan(gt, seeds, epochs):
+    import openpyxl
+
+    check(epochs > 0 and len(set(seeds)) == len(seeds) > 0, "budget/seeds")
+    ver = version(gt)
+    items = []
+    parts = []
+    wb = openpyxl.load_workbook(gt / "toMax_gt.xlsx", read_only=True)
+    names = [
+        r[0] for ws in wb for r in ws.iter_rows(min_row=2, max_col=1, values_only=True)
+    ]
+    wb.close()
+    check(len(set(names)) == len(names) == 23100, "master keys")
+    for race, c in _RACE_CONFIG.items():
+        outer = c["test_male"]
+        keys = sorted(k for k in names if k[1:3] in c["model_ids"])
+        for inner in sorted(set(k[:3] for k in keys) - {outer}):
+            d = split(race, outer, inner, keys)
+            sig = signature(d[["image", "role"]].values.tolist())
+            parts.append(d.assign(split_hash=sig))
+            per = int((d.role == "train").sum()) // 16
+            for seed, arch in itertools.product(seeds, ARCH):
+                run = f"{race}_{outer}_{inner}_{seed}_{arch}"
+                items.append(
+                    dict(
+                        version=ver,
+                        race=race,
+                        outer=outer,
+                        inner=inner,
+                        seed=seed,
+                        arch=arch,
+                        run=run,
+                        epochs=epochs,
+                        steps=per * epochs,
+                        split_hash=sig,
+                    )
+                )
+    return pd.DataFrame(items), pd.concat(parts, ignore_index=True)
+
+
+def config(a, r):
+    from predict_p.train import main
+
+    args = f"--model-variant v3 --split-mode loso_strict --fold-model {r.outer} --inner-fold {r.inner} --race {r.race} --multi-head-loss-mask --rgb-backbone simple_cnn --global-backbone simple_cnn --ablation-fusion-type {r.arch} --seed {r.seed} --batch-size 16 --num-workers 4".split()
+    args += [
+        "--gt-excel",
+        str(a.gt / "toMax_gt.xlsx"),
+        "--data-root",
+        str(a.data),
+        "--output-root",
+        str(a.out / r.run),
+    ]
+    c = main(args, config_only=True)
+    c["TRAINING"].update(
+        num_epochs=r.epochs, early_stopping_patience=r.epochs + 1, mixed_precision=False
+    )
+    c["DATALOADER"]["persistent_workers"] = False
+    c["SPLIT_EXPORT_PATH"] = None
+    c["SCENES"] = [
+        f"{g}{n}{s}"
+        for n in _RACE_CONFIG[r.race]["model_ids"]
+        for g in "fm"
+        for s in "ir"
+        if g + n != r.outer
+    ]
+    check(
+        c["ATTRIBUTE_HEAD_NAMES"][0] == "01Preference"
+        and c["NAN_HANDLING"] == "loss_mask"
+        and c["ABLATION_FUSION_TYPE"] == r.arch,
+        "config",
+    )
+    return c
+
+
+def fixed(c):
+    return {
+        k: v
+        for k, v in c.items()
+        if k
+        not in (
+            "ABLATION_FUSION_TYPE",
+            "OUTPUT_ROOT",
+            "OUTPUT_DIR",
+            "CHECKPOINT_DIR",
+            "LOG_DIR",
+            "RESULT_DIR",
+        )
+    }
+
+
+def seed_all(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def evaluate(model, loader, device):
+    model.eval()
+    scores = []
+    ys = []
+    with torch.inference_mode():
+        for b in loader:
+            pred = (
+                model(b["face_rgb"].to(device), None, b["global_rgb"].to(device))[:, 0]
+                .sigmoid()
+                .cpu()
+            )
+            valid = b["attribute_mask"][:, 0].bool()
+            check(valid.all(), "missing Preference label")
+            scores.extend(pred.tolist())
+            ys.extend(b["attribute_scores"][:, 0].tolist())
+    t = pd.DataFrame(
+        dict(
+            image=[i["original_name"] for i in loader.dataset.data_items],
+            prediction=scores,
+            y=ys,
+        )
+    )
+    t["identity"] = t.image.str[:3]
+    t["scene"] = t.image.str[:-3]
+    return t, metrics(t)
+
+
+def metrics(t):
+    check(
+        t.prediction.nunique() > 1
+        and t.y.nunique() > 1
+        and np.isfinite(t[["prediction", "y"]]).all().all(),
+        "invalid correlation",
+    )
+    e = t.prediction - t.y
+    return dict(
+        r=t.prediction.corr(t.y),
+        rho=t.prediction.corr(t.y, "spearman"),
+        mae=e.abs().mean(),
+        rmse=np.sqrt((e**2).mean()),
+        n=len(t),
+    )
+
+
+def train_one(a, r, manifest):
+    from predict_p.trainer import Trainer
+    from predict_p.models.network import create_model
+
+    c = config(a, r)
+    root = a.out / r.run
+    state = root / "resume.pth"
+    if root.exists():
+        check(
+            a.resume and state.exists() and not (root / "result.json").exists(),
+            "existing run",
+        )
+    seed_all(r.seed)
+    tr = Trainer(c)
+    check(
+        type(tr.model.fusion).__name__
+        == ("SEGatedFusion" if r.arch == "se_gated" else "TwoStreamFusion"),
+        "architecture",
+    )
+    check(
+        all(
+            any(p is q for g in tr.optimizer.param_groups for q in g["params"])
+            for p in tr.model.fusion.parameters()
+        ),
+        "optimizer",
+    )
+    # Draw all common parameters from exactly the same gated initialization.
+    seed_all(r.seed)
+    ref = create_model(dict(c, ABLATION_FUSION_TYPE="gated"), model_variant="v3")
+    shared = {
+        k: v
+        for k, v in ref.state_dict().items()
+        if k in tr.model.state_dict() and v.shape == tr.model.state_dict()[k].shape
+    }
+    tr.model.load_state_dict(shared, strict=False)
+    initial = hashlib.sha256(
+        b"".join(v.cpu().numpy().tobytes() for v in shared.values())
+    ).hexdigest()
+    del ref
+    check(not len(tr.test_loader.dataset), "test exposed")
+    for role, dl in [("train", tr.train_loader), ("val", tr.val_loader)]:
+        actual = [i["original_name"] for i in dl.dataset.data_items]
+        check(sorted(actual) == sorted(manifest.image[manifest.role == role]), role)
+    check(len(tr.train_loader) * r.epochs == r.steps, "budget mismatch")
+    history = []
+    counter = [0]
+    elapsed = 0
+    best = -np.inf
+    start = time.time()
+    fp = signature([r._asdict(), fixed(c)])
+    if a.resume and state.exists():
+        ck = torch.load(state, map_location="cpu", weights_only=False)
+        check(ck["fp"] == fp, "resume config")
+        tr.model.load_state_dict(ck["model"])
+        tr.optimizer.load_state_dict(ck["opt"])
+        tr.scheduler.load_state_dict(ck["sched"])
+        history = ck["history"]
+        counter[0] = ck["updates"]
+        elapsed = ck["elapsed"]
+        best = max(v["r"] for v in history)
+
+    def count(*args):
+        counter[0] += 1
+
+    tr.optimizer.register_step_post_hook(count)
+    names = [i["original_name"] for i in tr.train_loader.dataset.data_items]
+    first = [
+        names[i]
+        for i in torch.randperm(
+            len(names), generator=torch.Generator().manual_seed(r.seed)
+        )[:16]
+    ]
+    for epoch in range(len(history), r.epochs):
+        seed_all(r.seed + epoch)
+        tr.train_loader.sampler.generator = torch.Generator().manual_seed(
+            r.seed + epoch
+        )
+        tr.train_loader.generator = torch.Generator().manual_seed(
+            r.seed + epoch + 100000
+        )
+        tr.train_epoch(epoch)
+        _, v = evaluate(tr.model, tr.val_loader, tr.device)
+        history.append(dict(epoch=epoch, updates=counter[0], **v))
+        if v["r"] > best:
+            best = v["r"]
+            tr.best_val_r = best
+            tr._save_best(epoch, dict(v, pearson_r=best))
+        elapsed_now = elapsed + time.time() - start
+        if (epoch + 1) % 10 == 0 or epoch + 1 == r.epochs:
+            torch.save(
+                dict(
+                    fp=fp,
+                    model=tr.model.state_dict(),
+                    opt=tr.optimizer.state_dict(),
+                    sched=tr.scheduler.state_dict(),
+                    history=history,
+                    updates=counter[0],
+                    elapsed=elapsed_now,
+                ),
+                root / "resume.tmp",
+            )
+            (root / "resume.tmp").replace(state)
+            pd.DataFrame(history).to_csv(root / "curve.csv", index=False)
+    updates = counter[0]
+    path = Path(c["CHECKPOINT_DIR"]) / "best_model.pth"
+    result = dict(
+        plan=signature(r._asdict()),
+        config=signature(fixed(c)),
+        initial=initial,
+        first=first,
+        actual=updates,
+        skipped=r.steps - updates,
+        resumed=a.resume,
+        seconds=elapsed + time.time() - start,
+        checkpoint=str(path.relative_to(a.out)),
+        sha=digest(path),
+        **max(history, key=lambda v: v["r"]),
+    )
+    (root / "result.json").write_text(json.dumps(result, indent=2))
+    check(updates == r.steps, "incomplete updates")
+    if tr.writer:
+        tr.writer.close()
+
+
+def choose(d):
+    check(
+        set(d.race) == set(_RACE_CONFIG)
+        and np.isfinite(d.r).all()
+        and (d.actual == d.steps).all(),
+        "incomplete budget/metrics",
+    )
+    rows = []
+    for key, g in d.groupby(KEY):
+        check(len(g) == 2 and set(g.arch) == set(ARCH), "missing pair")
+        for k in ["steps", "split_hash", "config", "initial", "first"]:
+            check(g[k].map(str).nunique() == 1, k)
+        v = g.set_index("arch").r
+        rows.append(
+            dict(
+                zip(KEY, key),
+                gated=v.gated,
+                se_gated=v.se_gated,
+                delta=v.se_gated - v.gated,
+            )
+        )
+    pairs = pd.DataFrame(rows)
+    agg = pairs.groupby("race").delta.agg(["mean", "std", "count"])
+    agg["wins"] = pairs.delta.gt(0).groupby(pairs.race).sum()
+    macro = agg["mean"].mean()
+    return ("se_gated" if macro > 0 else "gated"), macro, pairs, agg
+
+
+def workbook(path, d, pairs, agg, bad, reason, test=None):
+    with pd.ExcelWriter(path) as w:
+        pd.DataFrame(
+            {"architecture": ARCH, "difference": ["TwoStreamFusion", "SEGatedFusion"]}
+        ).to_excel(w, sheet_name="config", index=False)
+        d.to_excel(w, sheet_name="runs", index=False)
+        pairs.to_excel(w, sheet_name="pairs", index=False)
+        agg.to_excel(w, sheet_name="race")
+        pd.DataFrame({"decision": [reason]}).to_excel(w, sheet_name="decision", index=False)
+        pd.DataFrame(bad, columns=["run", "reason"]).to_excel(
+            w, sheet_name="failures", index=False
+        )
+        pd.DataFrame(test).to_excel(w, sheet_name="test", index=False)
+
+
+def select(root, plan):
+    folder = root / "selection"
+    check(not (folder / "selection.json").exists(), "already locked")
+    folder.mkdir(exist_ok=True)
+    rows = []
+    bad = []
+    for r in plan.itertuples(index=False):
+        try:
+            v = json.loads((root / r.run / "result.json").read_text())
+            check(
+                v["plan"] == signature(r._asdict())
+                and digest(root / v["checkpoint"]) == v["sha"]
+                and v["actual"] == r.steps
+                and np.isfinite(v["r"]),
+                "invalid run",
+            )
+            rows.append({**r._asdict(), **v})
+        except Exception as e:
+            bad.append([r.run, str(e)])
+    d = pd.DataFrame(rows)
+    pairs = pd.DataFrame()
+    agg = pd.DataFrame()
+    if not bad:
+        try:
+            arch, macro, pairs, agg = choose(d)
+        except ValueError as e:
+            bad.append(["pair", str(e)])
+    reason = (
+        "incomplete" if bad else f"exploratory: macro SE-gated={macro}, winner={arch}"
+    )
+    pairs.to_csv(folder / "validation_pairs.csv", index=False)
+    workbook(folder / "architecture_comparison.xlsx", d, pairs, agg, bad, reason)
+    check(not bad, "incomplete; see failures sheet")
+    lock = dict(
+        rule="equal race mean SE minus gated >0 else gated; exploratory legacy identities",
+        arch=arch,
+        macro=macro,
+        plan=digest(root / "pair_plan.csv"),
+        split=digest(root / "split_manifest.csv"),
+        runs=rows,
+    )
+    (folder / "selection.json").write_text(json.dumps(lock, indent=2))
+
+
+def locked(root):
+    lock = json.loads((root / "selection/selection.json").read_text())
+    check(
+        lock["plan"] == digest(root / "pair_plan.csv")
+        and lock["split"] == digest(root / "split_manifest.csv"),
+        "plan changed",
+    )
+    check(choose(pd.DataFrame(lock["runs"]))[0] == lock["arch"], "decision mismatch")
+    runs = [r for r in lock["runs"] if r["arch"] == lock["arch"]]
+    for r in runs:
+        check(digest(root / r["checkpoint"]) == r["sha"], "weight changed")
+    return runs
+
+
+def external(a, manifest):
+    from predict_p.models.network import create_model
+    from predict_p.data.dataset import create_data_loaders
+
+    runs = locked(a.out)
+    dest = a.out / "evaluation"
+    dest.mkdir()
+    rows = []
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    for r in runs:
+        ck = torch.load(a.out / r["checkpoint"], map_location="cpu", weights_only=False)
+        c = ck["config"]
+        c["SCENES"] = [r["outer"] + s for s in "ir"]
+        model = create_model(c, model_variant="v3").to(device)
+        model.load_state_dict(ck["model_state_dict"], strict=True)
+        loader = create_data_loaders(c)[2]
+        t, v = evaluate(model, loader, device)
+        check(
+            set(t.image)
+            == set(
+                manifest.image[
+                    (manifest.outer == r["outer"]) & (manifest.role == "test")
+                ]
+            ),
+            "coverage",
+        )
+        t.to_csv(dest / (r["run"] + ".csv"), index=False)
+        rows.append({k: r[k] for k in KEY + ["arch"]} | v)
+    d = pd.DataFrame(rows)
+    d.to_csv(dest / "test.csv", index=False)
+    agg = d.groupby("race")[["r", "rho", "mae", "rmse"]].mean()
+    agg.loc["macro"] = agg.mean()
+    workbook(
+        dest / "architecture_comparison.xlsx",
+        pd.DataFrame(runs),
+        pd.read_csv(a.out / "selection/validation_pairs.csv"),
+        agg,
+        [],
+        f"exploratory, {d.outer.nunique()} identities",
+        d,
+    )
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("action", choices=["plan", "check", "run", "select", "test"])
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--gt", type=Path, required=True)
+    p.add_argument("--data", type=Path, default=Path("/root/autodl-tmp"))
+    p.add_argument("--seeds", type=int, nargs="+", default=[666, 2024, 7777])
+    p.add_argument("--epochs", type=int, default=1000)
+    p.add_argument("--index", type=int)
+    p.add_argument("--resume", action="store_true")
+    a = p.parse_args()
+    root = a.out
+    if a.action == "plan":
+        d, s = plan(a.gt, a.seeds, a.epochs)
+        root.mkdir(parents=True)
+        s.to_csv(root / "split_manifest.csv", index=False)
+        d.to_csv(root / "pair_plan.csv", index=False)
+        workbook(
+            root / "architecture_comparison.xlsx",
+            d,
+            pd.DataFrame(),
+            pd.DataFrame(),
+            [],
+            "Exploratory plan only",
+        )
+        print(len(d), d.groupby("race").steps.agg(["count", "first"]))
+        return
+    d = pd.read_csv(root / "pair_plan.csv")
+    s = pd.read_csv(root / "split_manifest.csv")
+    frozen, keys = plan(a.gt, list(d.seed.unique()), int(d.epochs.iloc[0]))
+    pd.testing.assert_frame_equal(d, frozen)
+    pd.testing.assert_frame_equal(s.fillna(""), keys)
+    if a.action == "select":
+        return select(root, d)
+    if a.action == "test":
+        return external(a, s)
+    if a.action == "check":
+        for k, g in d.groupby(KEY):
+            configs = [config(a, r) for r in g.itertuples(index=False)]
+            check(fixed(configs[0]) == fixed(configs[1]), k)
+        print(json.dumps(configs, default=str, indent=2))
+        for sub in ("rendered_face", "rendered_2max"):
+            check((a.data / sub).is_dir(), sub)
+        return
+    check(a.index is not None and 0 <= a.index < len(d), "specify --index")
+    r = list(d.itertuples(index=False))[a.index]
+    train_one(a, r, s[(s.outer == r.outer) & (s.inner == r.inner)])
+
+
+if __name__ == "__main__":
+    main()
