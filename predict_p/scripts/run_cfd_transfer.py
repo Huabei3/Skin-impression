@@ -259,6 +259,8 @@ def run(a, job, split, model, path, labels, src, device):
             if m in SUP
             else None
         )
+        if y is not None and m != "multitask":
+            y = y[:, :1]
         groups = (
             torch.tensor(pd.factorize(train.raw)[0], device=device)
             if a.within
@@ -365,6 +367,11 @@ def main():
     try:
         table = pd.read_csv(a.pairs, dtype=str, keep_default_na=False)
         d = table[table.Dataset == "CFD"]
+        check(
+            set("global_path face_path mask_path face_sha mask_sha".split())
+            <= set(d.columns),
+            "require verified LUT pairs",
+        )
         check(d.race.value_counts().to_dict() == COUNTS, "counts")
         unique(d, "identity")
         unique(d, "ImageKey")
@@ -375,6 +382,10 @@ def main():
         model, cfg, path = model_for(g, device)
     except Exception as e:
         problems.append(str(e))
+    label_error = "missing labels"
+    if not problems and a.labels and not a.labels.exists():
+        label_error = str(a.labels)
+        a.labels = None
     if not problems and a.labels:
         try:
             labels = labels_for(a, d)
@@ -392,9 +403,13 @@ def main():
             if problems:
                 raise ValueError(problems)
             if j[0] in SUP and labels is None:
-                raise ValueError("missing labels")
+                raise ValueError(label_error)
             if j[0] in DOMAIN and not src:
                 raise ValueError(source_error)
+            if j[0] == "lab":
+                import skimage.color
+            if j[0] == "zero" and a.reference:
+                check(a.reference.is_file(), a.reference)
             sp = partition(d, a.seed, j[2], j[1])
             if a.run:
                 run(

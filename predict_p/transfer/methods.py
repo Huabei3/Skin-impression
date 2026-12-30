@@ -144,7 +144,11 @@ def fit(
     if method == "adabn":
         for name, m in model.named_modules():
             if isinstance(m, nn.modules.batchnorm._BatchNorm) and (
-                scope == "both" or name.startswith(scope + "_stream")
+                (
+                    scope == "both"
+                    and name.startswith(("face_stream.", "global_stream."))
+                )
+                or name.startswith(scope + "_stream")
             ):
                 m.train()
                 history.append(
@@ -180,7 +184,8 @@ def fit(
             ]
     if method != "probe":
         kind = "fused"
-    dim = features(model, batch(train, slice(0, 2)), kind)[0].shape[1]
+    feature_kind = "global" if method in DOMAIN and scope == "global" else kind
+    dim = features(model, batch(train, slice(0, 2)), feature_kind)[0].shape[1]
     head = nn.Linear(dim, 1).to(dev)
     aux = nn.Linear(dim, 1).to(dev)
     if method in DOMAIN:
@@ -216,7 +221,15 @@ def fit(
             if method != "source":
                 t, q, _ = features(
                     model,
-                    batch(train, torch.randperm(n)[:16]),
+                    batch(
+                        train,
+                        torch.randperm(
+                            n,
+                            generator=torch.Generator().manual_seed(
+                                torch.initial_seed() + step
+                            ),
+                        )[:16],
+                    ),
                     "global" if scope == "global" else "fused",
                 )
                 info["target_std"] = q.detach().std().item()
