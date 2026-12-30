@@ -59,12 +59,80 @@ def summarize(root, out):
     parts = []
     bad = []
     folds = []
+    from icme30.lut import digest
+
+    signatures = {}
+
+    def match(key, value):
+        if signatures.setdefault(key, value) != value:
+            raise ValueError(f"inconsistent {key} at {p}")
+
     for p in root.glob("*/*/manifest.json"):
         m = json.loads(p.read_text())
         if m["status"] != "complete":
             bad.append([str(p), m.get("reason", m["status"])])
             continue
+        for f in ("predictions.csv", "splits.csv"):
+            if digest(p.parent / f) != m["artifacts"][f]:
+                raise ValueError(f"changed {f} at {p}")
         t = pd.read_csv(p.parent / "predictions.csv", dtype={"shots": str})
+        cfg = m["settings"]
+        g = cfg["race_ckpt"]
+        match(
+            "suite",
+            [m[k] for k in ("pairs", "labels", "code", "torch", "python", "device")],
+        )
+        match(("checkpoint", g), m["checkpoint"])
+        if "source_verified.csv" in m["artifacts"]:
+            sha = digest(p.parent / "source_verified.csv")
+            if sha != m["artifacts"]["source_verified.csv"]:
+                raise ValueError(p)
+            match(("source", g), sha)
+        if not t.version.eq("lut").all() or cfg["image_version"] != "lut":
+            raise ValueError(p)
+        for col, val in dict(
+            seed=cfg["seed"],
+            target=cfg["target"],
+            shots=cfg["shots"],
+            race=g,
+            fold=cfg["fold"],
+        ).items():
+            if not t[col].eq(val).all():
+                raise ValueError((p, col))
+        method = t.method.iloc[0]
+        if not t.method.eq(method).all() or cfg["method"] != (
+            "multitask" if method == "aux0" else method
+        ):
+            raise ValueError(p)
+        match(
+            ("variant", method),
+            {
+                k: v
+                for k, v in cfg.items()
+                if k
+                not in (
+                    "seed",
+                    "fold",
+                    "race_ckpt",
+                    "cfd_nations",
+                    "shots",
+                    "target",
+                    "labels",
+                    "pairs",
+                    "reference",
+                )
+            },
+        )
+        split = pd.read_csv(p.parent / "splits.csv")
+        if not split.Dataset.eq("CFD").all() or set(
+            split.identity[split.role == "test"]
+        ) != set(t.identity):
+            raise ValueError(p)
+        match(("test", g, cfg["seed"], cfg["fold"]), sorted(t.identity))
+        match(
+            ("visible", g, cfg["seed"], cfg["fold"], cfg["shots"]),
+            sorted(split.identity[split.role == "train"]),
+        )
         if t.target.iloc[0] not in t:
             bad.append([str(p), "unlabeled"])
             continue

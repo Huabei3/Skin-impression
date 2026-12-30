@@ -203,13 +203,19 @@ def run(a, job, split, model, path, labels, src, device):
     folder.mkdir(parents=True)
     start = time.time()
 
+    from icme30.integrity import code_id
+    import shutil
+
     def git(*args):
+        if not shutil.which("git"):
+            return ""
         return subprocess.run(
             ["git", *args], capture_output=True, text=True
         ).stdout.strip()
 
     meta = dict(
         settings=settings,
+        code=code_id(),
         command=sys.argv,
         git=git("rev-parse", "HEAD"),
         changes=git("status", "--short"),
@@ -339,6 +345,7 @@ def run(a, job, split, model, path, labels, src, device):
             check(diff.max() <= 1e-5, "E00 differs")
         elif m == "zero":
             meta["reference"] = "pending"
+        meta["artifacts"] = {f.name: digest(f) for f in folder.glob("*.csv")}
         meta["status"] = "complete"
     except Exception as e:
         meta.update(status="failed", reason=str(e))
