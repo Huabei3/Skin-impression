@@ -108,6 +108,7 @@ def config(a, r):
         num_epochs=r.epochs, early_stopping_patience=r.epochs + 1, mixed_precision=False
     )
     c["DATALOADER"]["persistent_workers"] = False
+    c["PAIR_NUMERIC_GUARD"] = True
     c["SPLIT_EXPORT_PATH"] = None
     c["SCENES"] = [
         f"{g}{n}{s}"

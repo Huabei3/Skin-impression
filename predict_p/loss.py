@@ -20,6 +20,7 @@ class ScoreOnlyLoss(nn.Module):
 
     def __init__(self, config: Dict):
         super().__init__()
+        self.guarded = bool(config.get("PAIR_NUMERIC_GUARD", False))
         loss_cfg = config.get("LOSS", {}) or {}
 
         self.label_smoothing = float(loss_cfg.get("label_smoothing", 0.0))
@@ -61,7 +62,7 @@ class ScoreOnlyLoss(nn.Module):
         return y
 
     @staticmethod
-    def _pearson_corr(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+    def _pearson_corr(x: torch.Tensor, y: torch.Tensor, guarded=False) -> torch.Tensor:
         x = x.view(-1)
         y = y.view(-1)
         vx = x - x.mean()
@@ -69,7 +70,8 @@ class ScoreOnlyLoss(nn.Module):
         var_x = (vx * vx).mean()
         var_y = (vy * vy).mean()
         eps = 1e-8
-        denom = (var_x * var_y).sqrt().clamp_min(eps)
+        product = var_x * var_y
+        denom = product.clamp_min(eps ** 2).sqrt() if guarded else product.sqrt().clamp_min(eps)
         cov = (vx * vy).mean()
         corr = cov / denom
         return corr.clamp(-1.0, 1.0)
@@ -133,8 +135,15 @@ class ScoreOnlyLoss(nn.Module):
                 t_sel = target_for_corr[sel]
             elif pred_prob.numel() < self.pearson_min_samples:
                 p_sel = None
+            if self.guarded and p_sel is not None:
+                # Range testing also catches identical values with rounded means.
+                flat = [name for name, z in (("prediction", p_sel), ("target", t_sel))
+                        if z.min() == z.max()]
+                if flat:
+                    self.skipped_corr.append(dict(head=self.head_index, reason=flat, valid=p_sel.numel()))
+                    p_sel = None
             if p_sel is not None:
-                corr = self._pearson_corr(p_sel, t_sel)
+                corr = self._pearson_corr(p_sel, t_sel, self.guarded)
                 if torch.isfinite(corr):
                     pearson_loss = 1.0 - corr
 
@@ -160,6 +169,8 @@ class ScoreOnlyLoss(nn.Module):
         # 旧写法 `mask is not None and mask.any()` 在"整批全缺失"时会静默退回无掩码路径，
         # 让 target 里的 0.0 占位当成真标签进梯度。论文要求的是逐头判断，
         # 某头整批缺失就跳过该头（见下面的 continue），而不是整批降级。
+        self.skipped_corr = []
+        self.head_index = 0
         use_mask = mask is not None
         # --- 多头：逐 head 计算取平均 ---
         if pred_score_logits.dim() == 2 and pred_score_logits.shape[1] > 1:
@@ -182,6 +193,7 @@ class ScoreOnlyLoss(nn.Module):
             pearson_sum = 0.0
             valid_heads = 0
             for i in range(num_heads):
+                self.head_index = i
                 head_mask = mask[:, i] if use_mask else None     # (B,)
                 if head_mask is not None and float(head_mask.sum()) == 0.0:
                     continue                     # 该 head 全缺失，跳过（避免 0/0）
