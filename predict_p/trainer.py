@@ -363,6 +363,9 @@ class Trainer:
                     enc.eval()
 
     def train_epoch(self, epoch: int) -> Dict[str, float]:
+        guarded = self.config.get("PAIR_NUMERIC_GUARD", False)
+        if guarded and self.scaler:
+            raise RuntimeError("Paired updates require FP32")
         self.model.train()
         self._keep_frozen_backbones_eval()
         total_loss = 0.0
@@ -375,6 +378,20 @@ class Trainer:
         for batch_idx, batch in enumerate(progress):
             if batch is None or batch.get("face_rgb") is not None and batch["face_rgb"].shape[0] == 0:
                 continue
+            if guarded:
+                keys = batch["original_name"]
+                if epoch == batch_idx == 0:
+                    self.first_keys = list(keys)
+                def event(kind, **info):
+                    root = Path(self.config["OUTPUT_ROOT"])
+                    row = dict(run=root.name, epoch=epoch+1, batch=batch_idx+1, keys=keys,
+                               valid=batch["attribute_mask"].sum(0).tolist(), event=kind, **info)
+                    with (root/"numerics.jsonl").open("a", encoding="utf8") as f:
+                        f.write(json.dumps(row)+"\n")
+                def fail(kind):
+                    event(kind)
+                    self.optimizer.zero_grad(set_to_none=True)
+                    raise FloatingPointError(f"{kind} epoch={epoch+1} batch={batch_idx+1}")
             face_rgb = batch["face_rgb"].to(self.device, non_blocking=True)
             global_rgb = batch.get("global_rgb", face_rgb).to(self.device, non_blocking=True)
             target_score = self._get_target_from_batch(batch)
@@ -401,6 +418,8 @@ class Trainer:
                         skin_mask=self._get_skin_mask_from_batch(batch))
                 pred_centers = None; target_center = None; center_mask = None
 
+            if guarded and not torch.isfinite(pred_logits).all():
+                fail("nonfinite_logits")
             pred_logits = torch.nan_to_num(pred_logits, nan=0.0, posinf=1e6, neginf=-1e6)
 
             if self.scaler:
@@ -409,6 +428,8 @@ class Trainer:
                 # F31: 必须在 backward 之前判断。旧顺序是先 backward 再 continue，
                 # NaN/Inf 梯度已经写进参数，continue 只是跳过了记账。
                 if not torch.isfinite(loss):
+                    if guarded:
+                        fail("nonfinite_loss")
                     self.nonfinite_batches += 1
                     logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
                     self.optimizer.zero_grad(set_to_none=True)
@@ -423,13 +444,25 @@ class Trainer:
                 loss, loss_dict = self._compute_loss(pred_logits, target_score, attr_mask, pred_centers, target_center, center_mask)
                 # F31: 同上，先判再 backward
                 if not torch.isfinite(loss):
+                    if guarded:
+                        fail("nonfinite_loss")
                     self.nonfinite_batches += 1
                     logger.warning(f"[nonfinite] batch {batch_idx+1} loss={float(loss)} -> skip (no param update)")
                     self.optimizer.zero_grad(set_to_none=True)
                     self._drop_optimizer_state_if_nonfinite()
                     continue
+                if guarded and self.criterion.skipped_corr:
+                    event("pearson_skipped", heads=self.criterion.skipped_corr)
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.model.parameters(), float(self.config["TRAINING"].get("gradient_clip", 1.0)))
+                try:
+                    torch.nn.utils.clip_grad_norm_(self.model.parameters(),
+                        float(self.config["TRAINING"].get("gradient_clip", 1.0)),
+                        error_if_nonfinite=bool(guarded))
+                except RuntimeError as exc:
+                    if guarded:
+                        event("gradient_rejected", error=str(exc))
+                        self.optimizer.zero_grad(set_to_none=True)
+                    raise
                 self.optimizer.step()
 
             total_loss += float(loss.item())

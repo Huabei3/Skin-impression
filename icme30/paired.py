@@ -209,6 +209,7 @@ def train_one(a, r, manifest):
         )
     seed_all(r.seed)
     tr = Trainer(c)
+    tr.train_loader.dataset.pair_keys = True
     check(
         type(tr.model.fusion).__name__
         == ("SEGatedFusion" if r.arch == "se_gated" else "TwoStreamFusion"),
@@ -260,13 +261,7 @@ def train_one(a, r, manifest):
         counter[0] += 1
 
     tr.optimizer.register_step_post_hook(count)
-    names = [i["original_name"] for i in tr.train_loader.dataset.data_items]
-    first = [
-        names[i]
-        for i in torch.randperm(
-            len(names), generator=torch.Generator().manual_seed(r.seed)
-        )[:16]
-    ]
+    first = ck["first"] if history else None
     for epoch in range(len(history), r.epochs):
         seed_all(r.seed + epoch)
         tr.train_loader.sampler.generator = torch.Generator().manual_seed(
@@ -276,6 +271,16 @@ def train_one(a, r, manifest):
             r.seed + epoch + 100000
         )
         tr.train_epoch(epoch)
+        if epoch == 0:
+            first = tr.first_keys
+        check(
+            counter[0] == (epoch + 1) * len(tr.train_loader),
+            f"update mismatch epoch {epoch+1}",
+        )
+        check(
+            all(torch.isfinite(z).all() for z in tr.model.state_dict().values()),
+            "nonfinite state",
+        )
         _, v = evaluate(tr.model, tr.val_loader, tr.device)
         history.append(dict(epoch=epoch, updates=counter[0], **v))
         if v["r"] > best:
@@ -287,6 +292,7 @@ def train_one(a, r, manifest):
             torch.save(
                 dict(
                     fp=fp,
+                    first=first,
                     model=tr.model.state_dict(),
                     opt=tr.optimizer.state_dict(),
                     sched=tr.scheduler.state_dict(),

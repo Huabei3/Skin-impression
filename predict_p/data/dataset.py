@@ -1392,6 +1392,8 @@ class FacialPreferenceDataset(Dataset):
                           dtype=torch.float32),                     # A13/A14/A15
         }
         # A13 修正: 每属性目标（score 与 lab_center），multi-head 训练时使用
+        if getattr(self, 'pair_keys', False):
+            out['original_name'] = data_item['original_name']
         if data_item.get('attribute_scores'):
             out['attribute_scores'] = torch.tensor(data_item['attribute_scores'], dtype=torch.float32)
             out['attribute_lab'] = torch.tensor(data_item['attribute_lab'], dtype=torch.float32)
