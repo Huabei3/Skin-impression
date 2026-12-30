@@ -4,6 +4,7 @@ import argparse, json, hashlib, random, time, itertools
 from pathlib import Path
 import numpy as np, pandas as pd
 import torch
+from . import integrity as io
 from .lut import digest, check
 from predict_p.train import _RACE_CONFIG
 
@@ -109,6 +110,7 @@ def config(a, r):
     )
     c["DATALOADER"]["persistent_workers"] = False
     c["PAIR_NUMERIC_GUARD"] = True
+    c["PAIR_PROVENANCE"] = a.provenance
     c["SPLIT_EXPORT_PATH"] = None
     c["SCENES"] = [
         f"{g}{n}{s}"
@@ -202,6 +204,13 @@ def train_one(a, r, manifest):
     c = config(a, r)
     root = a.out / r.run
     state = root / "resume.pth"
+    if (
+        root.exists()
+        and a.resume
+        and not state.exists()
+        and not (root / "result.json").exists()
+    ):
+        io.isolate(root)
     if root.exists():
         check(
             a.resume and state.exists() and not (root / "result.json").exists(),
@@ -210,6 +219,31 @@ def train_one(a, r, manifest):
     seed_all(r.seed)
     tr = Trainer(c)
     tr.train_loader.dataset.pair_keys = True
+    check(
+        tr.model.attribute_names == c["ATTRIBUTE_HEAD_NAMES"]
+        and len(tr.model.attribute_names) == 10,
+        "head order",
+    )
+    check(
+        not any(
+            c.get(k)
+            for k in "ABLATION_LAB_VEC ABLATION_LAB_CENTER ABLATION_FACE_ONLY ABLATION_STAT_STREAM PRIOR_SKIN_MASK_POOL PRIOR_ILLUMINANT_FILM PRIOR_COLOR_RESIDUAL".split()
+        )
+        and str(c.get("PRIOR_COLOR_ADAPTER", "none")).lower() == "none",
+        "forbidden branch",
+    )
+    check(
+        not any(
+            getattr(tr.model, k, False)
+            for k in (
+                "_stat_enabled",
+                "_lab_vec_enabled",
+                "_lab_center_enabled",
+                "_illum_film_enabled",
+            )
+        ),
+        "enabled branch",
+    )
     check(
         type(tr.model.fusion).__name__
         == ("SEGatedFusion" if r.arch == "se_gated" else "TwoStreamFusion"),
@@ -237,6 +271,13 @@ def train_one(a, r, manifest):
     del ref
     check(not len(tr.test_loader.dataset), "test exposed")
     for role, dl in [("train", tr.train_loader), ("val", tr.val_loader)]:
+        check(
+            all(
+                i["face_rgb_path"] != i["global_rgb_path"]
+                for i in dl.dataset.data_items
+            ),
+            "global fallback",
+        )
         actual = [i["original_name"] for i in dl.dataset.data_items]
         check(sorted(actual) == sorted(manifest.image[manifest.role == role]), role)
     check(len(tr.train_loader) * r.epochs == r.steps, "budget mismatch")
@@ -246,6 +287,7 @@ def train_one(a, r, manifest):
     best = -np.inf
     start = time.time()
     fp = signature([r._asdict(), fixed(c)])
+    path = Path(c["CHECKPOINT_DIR"]) / "best_model.pth"
     if a.resume and state.exists():
         ck = torch.load(state, map_location="cpu", weights_only=False)
         check(ck["fp"] == fp, "resume config")
@@ -255,7 +297,16 @@ def train_one(a, r, manifest):
         history = ck["history"]
         counter[0] = ck["updates"]
         elapsed = ck["elapsed"]
+        check(
+            ck["initial"] == initial
+            and counter[0] == len(history) * len(tr.train_loader),
+            "resume budget",
+        )
+        io.restore(path, ck["best"])
+        io.verify_best(path, history, c)
+        io.atomic(Path(c["RESULT_DIR"]) / "best_metrics.json", ck["metrics"])
         best = max(v["r"] for v in history)
+        tr.best_val_r = best
 
     def count(*args):
         counter[0] += 1
@@ -288,11 +339,14 @@ def train_one(a, r, manifest):
             tr.best_val_r = best
             tr._save_best(epoch, dict(v, pearson_r=best))
         elapsed_now = elapsed + time.time() - start
-        if (epoch + 1) % 10 == 0 or epoch + 1 == r.epochs:
+        if epoch == 0 or (epoch + 1) % 10 == 0 or epoch + 1 == r.epochs:
             torch.save(
                 dict(
                     fp=fp,
                     first=first,
+                    initial=initial,
+                    best=io.snapshot(path),
+                    metrics=(Path(c["RESULT_DIR"]) / "best_metrics.json").read_bytes(),
                     model=tr.model.state_dict(),
                     opt=tr.optimizer.state_dict(),
                     sched=tr.scheduler.state_dict(),
@@ -303,11 +357,15 @@ def train_one(a, r, manifest):
                 root / "resume.tmp",
             )
             (root / "resume.tmp").replace(state)
-            pd.DataFrame(history).to_csv(root / "curve.csv", index=False)
+    io.atomic(root / "curve.csv", pd.DataFrame(history).to_csv(index=False).encode())
+    io.verify_best(path, history, c)
+    check(counter[0] == r.steps and len(history) == r.epochs, "unfinished")
     updates = counter[0]
     path = Path(c["CHECKPOINT_DIR"]) / "best_model.pth"
     result = dict(
         plan=signature(r._asdict()),
+        provenance=a.provenance,
+        curve_sha=digest(root / "curve.csv"),
         config=signature(fixed(c)),
         initial=initial,
         first=first,
@@ -319,7 +377,7 @@ def train_one(a, r, manifest):
         sha=digest(path),
         **max(history, key=lambda v: v["r"]),
     )
-    (root / "result.json").write_text(json.dumps(result, indent=2))
+    io.save_json(root / "result.json", result)
     check(updates == r.steps, "incomplete updates")
     if tr.writer:
         tr.writer.close()
@@ -490,7 +548,13 @@ def main():
     root = a.out
     if a.action == "plan":
         d, s = plan(a.gt, a.seeds, a.epochs)
+        provenance = dict(
+            code=io.code_id(),
+            images=io.images(a.data, s.image.unique()),
+            runtime=io.runtime(),
+        )
         root.mkdir(parents=True)
+        io.save_json(root / "provenance.json", provenance)
         s.to_csv(root / "split_manifest.csv", index=False)
         d.to_csv(root / "pair_plan.csv", index=False)
         workbook(
@@ -508,6 +572,15 @@ def main():
     frozen, keys = plan(a.gt, list(d.seed.unique()), int(d.epochs.iloc[0]))
     pd.testing.assert_frame_equal(d, frozen)
     pd.testing.assert_frame_equal(s.fillna(""), keys)
+    a.provenance = json.loads((root / "provenance.json").read_text())
+    check(a.provenance["code"] == io.code_id(), "code changed")
+    if a.action != "select":
+        check(
+            a.provenance["images"] == io.images(a.data, s.image.unique()),
+            "image inventory changed",
+        )
+    if a.action in ("check", "run"):
+        check(a.provenance["runtime"] == io.runtime(), "runtime changed")
     if a.action == "select":
         return select(root, d)
     if a.action == "test":
@@ -522,7 +595,8 @@ def main():
         return
     check(a.index is not None and 0 <= a.index < len(d), "specify --index")
     r = list(d.itertuples(index=False))[a.index]
-    train_one(a, r, s[(s.outer == r.outer) & (s.inner == r.inner)])
+    with io.exclusive(root, r.run):
+        train_one(a, r, s[(s.outer == r.outer) & (s.inner == r.inner)])
 
 
 if __name__ == "__main__":
