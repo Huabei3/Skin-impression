@@ -130,3 +130,5 @@ python -B -m unittest icme30.test_data icme30.test_paired predict_p.transfer.tes
 python -B predict_p/tests/check_cfd_audit_fixes.py
 python -B predict_p/tests/check_B1B2B3.py
 ```
+
+D 配对已按审计修复。第16.4节启动顺序由 [第17节](PAIR_FIX1.md) 替代。先完成独立 AS 四轮手动验收。
