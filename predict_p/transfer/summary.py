@@ -112,18 +112,18 @@ def summarize(root, out):
                     )
                 )
     with pd.ExcelWriter(out / "summary.xlsx") as w:
-        pd.DataFrame(folds).to_excel(w, "folds", index=False)
+        pd.DataFrame(folds).to_excel(w, sheet_name="folds", index=False)
         pd.DataFrame(bad, columns=["run", "reason"]).to_excel(
-            w, "failures", index=False
+            w, sheet_name="failures", index=False
         )
         if rows:
             v = pd.DataFrame(rows)
-            v.to_excel(w, "oof", index=False)
+            v.to_excel(w, sheet_name="oof", index=False)
             q = v[v.race != "all"].groupby(["target", "method", "shots", "seed"]).r
-            q.mean().where(q.count() == 4).to_excel(w, "macro")
+            q.mean().where(q.count() == 4).to_excel(w, sheet_name="macro")
             v.groupby(["target", "method", "shots", "race"]).r.agg(
                 ["mean", "std"]
-            ).to_excel(w, "seeds")
+            ).to_excel(w, sheet_name="seeds")
 
 
 if __name__ == "__main__":
