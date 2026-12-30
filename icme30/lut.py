@@ -217,7 +217,17 @@ def main():
         check(set(m.index) == set(df.ImageKey), "MOS keys")
         df = df.join(m, on="ImageKey")
         check((df.p.eq("") == df.race.eq("")).all(), "coverage")
+        for r in df.itertuples():
+            if r.race:
+                check(
+                    Path(r.checkpoint)
+                    .as_posix()
+                    .endswith(f"/predict_p_{r.race}/checkpoints/best_model.pth")
+                    and re.fullmatch("[0-9a-f]{64}", r.checkpoint_sha),
+                    r.ImageKey,
+                )
         df["p"] = pd.to_numeric(df.p)
+        check(df.p.notna().sum() == 698, "invalid p")
         check(df.p.dropna().between(0, 1).all(), "range")
         df["mapped"] = 1 + 5 * df.p
         rows = []
@@ -230,11 +240,13 @@ def main():
             for col in ("mapped", "p"):
                 rows.append(
                     dict(
-                        group=str(g),
+                        group="/".join(g) if isinstance(g, tuple) else g,
                         scale=col,
                         total=len(t),
                         n=len(v),
-                        **(measures(v[col], v.MOS) if len(v) else dict(issue="pending"))
+                        **(
+                            measures(v[col], v.MOS) if len(v) else dict(issue="pending")
+                        ),
                     )
                 )
         df.to_csv(out / "images.csv", index=False)
@@ -245,6 +257,7 @@ def main():
         import torch
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
+        df["model_version"] = "full_v3_loss_mask"
         df["p"] = np.nan
         for ds in ["CFD", "LDS"]:
             for g in COUNTS:
