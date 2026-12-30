@@ -418,6 +418,11 @@ def workbook(path, d, pairs, agg, bad, reason, test=None):
         ).to_excel(w, sheet_name="config", index=False)
         d.to_excel(w, sheet_name="runs", index=False)
         pairs.to_excel(w, sheet_name="pairs", index=False)
+        if not pairs.empty:
+            for field in ("seed", "inner"):
+                pairs.assign(win=pairs.delta > 0).groupby(["race", field]).agg(
+                    delta=("delta", "mean"), wins=("win", "sum"), n=("win", "size")
+                ).to_excel(w, sheet_name=field)
         agg.to_excel(w, sheet_name="race")
         pd.DataFrame({"decision": [reason]}).to_excel(
             w, sheet_name="decision", index=False
@@ -428,23 +433,54 @@ def workbook(path, d, pairs, agg, bad, reason, test=None):
         pd.DataFrame(test).to_excel(w, sheet_name="test", index=False)
 
 
+def validated(root, r, provenance):
+    info = r._asdict()
+    folder = root / r.run
+    v = json.loads((folder / "result.json").read_text())
+    check(not set(v).intersection(info), "result shadows plan")
+    check(
+        v["plan"] == signature(info) and v["provenance"] == provenance,
+        "plan/provenance mismatch",
+    )
+    expected = folder / f"predict_p_{r.race}_{r.outer}" / "checkpoints/best_model.pth"
+    check(
+        root / v["checkpoint"] == expected
+        and expected.resolve() == expected.absolute()
+        and digest(expected) == v["sha"],
+        "wrong checkpoint",
+    )
+    curve = folder / "curve.csv"
+    check(digest(curve) == v["curve_sha"], "curve changed")
+    h = pd.read_csv(curve, float_precision="round_trip")
+    check(
+        len(h) == r.epochs
+        and list(h.epoch) == list(range(r.epochs))
+        and np.isfinite(h.r).all()
+        and list(h.updates)
+        == [(i + 1) * (r.steps // r.epochs) for i in range(r.epochs)],
+        "curve incomplete",
+    )
+    check(
+        v["epoch"] == int(h.r.idxmax())
+        and v["r"] == h.r.max()
+        and v["actual"] == r.steps
+        and v["skipped"] == 0,
+        "invalid best or steps",
+    )
+    return {**info, **v}
+
+
 def select(root, plan):
     folder = root / "selection"
     check(not (folder / "selection.json").exists(), "already locked")
     folder.mkdir(exist_ok=True)
+    provenance = json.loads((root / "provenance.json").read_text())
+    check(provenance["code"] == io.code_id(), "code changed")
     rows = []
     bad = []
     for r in plan.itertuples(index=False):
         try:
-            v = json.loads((root / r.run / "result.json").read_text())
-            check(
-                v["plan"] == signature(r._asdict())
-                and digest(root / v["checkpoint"]) == v["sha"]
-                and v["actual"] == r.steps
-                and np.isfinite(v["r"]),
-                "invalid run",
-            )
-            rows.append({**r._asdict(), **v})
+            rows.append(validated(root, r, provenance))
         except Exception as e:
             bad.append([r.run, str(e)])
     d = pd.DataFrame(rows)
@@ -468,8 +504,9 @@ def select(root, plan):
         plan=digest(root / "pair_plan.csv"),
         split=digest(root / "split_manifest.csv"),
         runs=rows,
+        provenance=provenance,
     )
-    (folder / "selection.json").write_text(json.dumps(lock, indent=2))
+    io.save_json(folder / "selection.json", lock)
 
 
 def locked(root):
@@ -479,10 +516,24 @@ def locked(root):
         and lock["split"] == digest(root / "split_manifest.csv"),
         "plan changed",
     )
-    check(choose(pd.DataFrame(lock["runs"]))[0] == lock["arch"], "decision mismatch")
-    runs = [r for r in lock["runs"] if r["arch"] == lock["arch"]]
-    for r in runs:
-        check(digest(root / r["checkpoint"]) == r["sha"], "weight changed")
+    plan = pd.read_csv(root / "pair_plan.csv")
+    provenance = json.loads((root / "provenance.json").read_text())
+    check(
+        provenance == lock["provenance"] and provenance["code"] == io.code_id(),
+        "code mismatch",
+    )
+    ids = [v["run"] for v in lock["runs"]]
+    check(
+        len(ids) == len(set(ids)) == len(plan) and set(ids) == set(plan.run),
+        "missing or duplicate runs",
+    )
+    by_id = {v["run"]: v for v in lock["runs"]}
+    for r in plan.itertuples(index=False):
+        check(validated(root, r, provenance) == by_id[r.run], "result changed")
+    arch, macro, _, _ = choose(pd.DataFrame([by_id[k] for k in plan.run]))
+    check(arch == lock["arch"] and macro == lock["macro"], "decision mismatch")
+    runs = [v for v in lock["runs"] if v["arch"] == arch]
+    check(len(runs) * 2 == len(plan), "selection count")
     return runs
 
 
@@ -491,7 +542,11 @@ def external(a, manifest):
     from predict_p.data.dataset import create_data_loaders
 
     runs = locked(a.out)
-    dest = a.out / "evaluation"
+    final = a.out / "evaluation"
+    check(not final.exists(), "already evaluated")
+    dest = a.out / "evaluation.partial"
+    if dest.exists() and a.resume:
+        io.isolate(dest)
     dest.mkdir()
     rows = []
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -532,6 +587,8 @@ def external(a, manifest):
         f"exploratory, {d.outer.nunique()} identities",
         d,
     )
+
+    dest.rename(final)
 
 
 def main():
@@ -582,9 +639,11 @@ def main():
     if a.action in ("check", "run"):
         check(a.provenance["runtime"] == io.runtime(), "runtime changed")
     if a.action == "select":
-        return select(root, d)
+        with io.exclusive(root, "selection"):
+            return select(root, d)
     if a.action == "test":
-        return external(a, s)
+        with io.exclusive(root, "evaluation"):
+            return external(a, s)
     if a.action == "check":
         for k, g in d.groupby(KEY):
             configs = [config(a, r) for r in g.itertuples(index=False)]

@@ -68,24 +68,52 @@ class Selection(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.assertRaises(FileNotFoundError, locked, root)
-            (root / "selection").mkdir()
-            for name in ["pair_plan.csv", "split_manifest.csv", "ckpt"]:
-                (root / name).write_text("data")
-            rows = self.d.assign(checkpoint="ckpt", sha=digest(root / "ckpt")).to_dict(
-                "records"
+            plan = self.d.drop(
+                columns=["initial", "config", "actual", "first", "r"]
+            ).assign(epochs=2)
+            plan = pd.concat(
+                [plan.assign(seed=i) for i in range(12)], ignore_index=True
             )
-            (root / "selection/selection.json").write_text(
-                json.dumps(
+            plan["run"] = ["item" + str(i) for i in range(len(plan))]
+            plan.to_csv(root / "pair_plan.csv", index=False)
+            (root / "split_manifest.csv").write_text("split")
+            prov = {"code": io.code_id()}
+            io.save_json(root / "provenance.json", prov)
+            for r in plan.itertuples(index=False):
+                f = root / r.run
+                ck = f / f"predict_p_{r.race}_{r.outer}" / "checkpoints/best_model.pth"
+                ck.parent.mkdir(parents=True)
+                ck.write_bytes(b"data")
+                curve = f / "curve.csv"
+                curve.write_text("epoch,updates,r\n0,1,0.3\n1,2,0.3\n")
+                io.save_json(
+                    f / "result.json",
                     dict(
-                        arch="gated",
-                        runs=rows,
-                        plan=digest(root / "pair_plan.csv"),
-                        split=digest(root / "split_manifest.csv"),
-                    )
+                        plan=signature(r._asdict()),
+                        provenance=prov,
+                        checkpoint=str(ck.relative_to(root)),
+                        sha=digest(ck),
+                        curve_sha=digest(curve),
+                        actual=2,
+                        skipped=0,
+                        r=0.3,
+                        epoch=0,
+                        config="a",
+                        initial="a",
+                        first=["k"],
+                    ),
                 )
-            )
-            self.assertEqual(len(locked(root)), 4)
-            (root / "ckpt").write_text("changed")
+            select(root, plan)
+            self.assertEqual(len(locked(root)), 48)
+            path = root / "selection/selection.json"
+            lock = json.loads(path.read_text())
+            for rows in (lock["runs"][2:], lock["runs"][:-1] + lock["runs"][:1]):
+                io.save_json(path, dict(lock, runs=rows))
+                self.assertRaises(ValueError, locked, root)
+            io.save_json(path, dict(lock, macro=1))
+            self.assertRaises(ValueError, locked, root)
+            io.save_json(path, lock)
+            ck.write_bytes(b"changed")
             self.assertRaises(ValueError, locked, root)
 
 
