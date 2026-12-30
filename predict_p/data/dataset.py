@@ -1631,7 +1631,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
-        shuffle=True,
+        shuffle=not config.get("LOCKED_EVAL_ONLY", False),
         num_workers=num_workers,
         pin_memory=pin_memory,
         persistent_workers=persistent_workers,

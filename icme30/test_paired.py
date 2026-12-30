@@ -26,6 +26,20 @@ class Selection(unittest.TestCase):
             ]
         )
 
+    def test_eval_empty_sampler(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from predict_p.data import dataset
+        from predict_p.config import Config
+
+        c = Config.get_config_dict()
+        c.update(LOCKED_EVAL_ONLY=True, SPLIT_EXPORT_PATH=None)
+        with patch.object(dataset, "FacialPreferenceDataset") as ds:
+            ds.side_effect = lambda **kw: [1] if kw["split"] == "test" else []
+            self.assertEqual(
+                [len(x.dataset) for x in dataset.create_data_loaders(c)], [0, 0, 1]
+            )
+
     def test_choice(self):
         self.assertEqual(choose(self.d)[0], "gated")
         self.d.loc[self.d.arch == "se_gated", "r"] += 0.0000001

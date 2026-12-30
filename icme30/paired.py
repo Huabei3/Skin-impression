@@ -354,7 +354,9 @@ def workbook(path, d, pairs, agg, bad, reason, test=None):
         d.to_excel(w, sheet_name="runs", index=False)
         pairs.to_excel(w, sheet_name="pairs", index=False)
         agg.to_excel(w, sheet_name="race")
-        pd.DataFrame({"decision": [reason]}).to_excel(w, sheet_name="decision", index=False)
+        pd.DataFrame({"decision": [reason]}).to_excel(
+            w, sheet_name="decision", index=False
+        )
         pd.DataFrame(bad, columns=["run", "reason"]).to_excel(
             w, sheet_name="failures", index=False
         )
@@ -434,7 +436,12 @@ def external(a, manifest):
         c["SCENES"] = [r["outer"] + s for s in "ir"]
         model = create_model(c, model_variant="v3").to(device)
         model.load_state_dict(ck["model_state_dict"], strict=True)
-        loader = create_data_loaders(c)[2]
+        c["LOCKED_EVAL_ONLY"] = True
+        train, val, loader = create_data_loaders(c)
+        check(
+            not len(train.dataset) and not len(val.dataset),
+            "unexpected development samples",
+        )
         t, v = evaluate(model, loader, device)
         check(
             set(t.image)
