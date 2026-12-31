@@ -52,7 +52,17 @@ def split(race, outer, inner, keys):
     return d
 
 
-def plan(gt, seeds, epochs):
+D24 = {
+    "CA": ("f01", "f02", "m01"),
+    "AS": ("f05", "f06", "m04"),
+    "SA": ("f07", "f08", "m07"),
+    "AF": ("f09", "f10", "m10"),
+}
+
+
+def plan(gt, seeds, epochs, design="full"):
+    if design == "d24":
+        check(list(seeds) == [666] and epochs == 300, "D24 requires seed 666 and 300 epochs")
     import openpyxl
 
     check(epochs > 0 and len(set(seeds)) == len(seeds) > 0, "budget/seeds")
@@ -68,7 +78,11 @@ def plan(gt, seeds, epochs):
     for race, c in _RACE_CONFIG.items():
         outer = c["test_male"]
         keys = sorted(k for k in names if k[1:3] in c["model_ids"])
-        for inner in sorted(set(k[:3] for k in keys) - {outer}):
+        eligible = sorted(set(k[:3] for k in keys) - {outer})
+        if design == "d24":
+            check(set(D24[race]) <= set(eligible), "D24 identities")
+            eligible = D24[race]
+        for inner in eligible:
             d = split(race, outer, inner, keys)
             sig = signature(d[["image", "role"]].values.tolist())
             parts.append(d.assign(split_hash=sig))
@@ -645,10 +659,13 @@ def main():
     p.add_argument("--epochs", type=int, default=1000)
     p.add_argument("--index", type=int)
     p.add_argument("--resume", action="store_true")
+    p.add_argument("--design", choices=["full", "d24"], default="full")
     a = p.parse_args()
+    if a.design == "d24":
+        check(a.action in ("plan", "check", "run", "select"), "screening only")
     root = a.out
     if a.action == "plan":
-        d, s = plan(a.gt, a.seeds, a.epochs)
+        d, s = plan(a.gt, a.seeds, a.epochs, a.design)
         provenance = dict(
             code=io.code_id(),
             images=io.images(a.data, s.image.unique()),
@@ -670,7 +687,7 @@ def main():
         return
     d = pd.read_csv(root / "pair_plan.csv")
     s = pd.read_csv(root / "split_manifest.csv")
-    frozen, keys = plan(a.gt, list(d.seed.unique()), int(d.epochs.iloc[0]))
+    frozen, keys = plan(a.gt, list(d.seed.unique()), int(d.epochs.iloc[0]), a.design)
     pd.testing.assert_frame_equal(d, frozen)
     pd.testing.assert_frame_equal(s.fillna(""), keys)
     a.provenance = json.loads((root / "provenance.json").read_text())
