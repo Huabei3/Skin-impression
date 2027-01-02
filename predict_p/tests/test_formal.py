@@ -32,3 +32,36 @@ class GTTests(unittest.TestCase):
                 child.unlink()
                 with self.assertRaises(FileNotFoundError):
                     gt.resolve_gt(cfg, path, formal=True)
+
+class ResumeTests(unittest.TestCase):
+    def test_nonbest_and_crash_recovery(self):
+        import torch
+        from predict_p.epoch_state import commit_epoch, restore_formal
+        from predict_p.trainer import Trainer
+        with tempfile.TemporaryDirectory() as folder:
+            t = Trainer.__new__(Trainer)
+            t.config = dict(CHECKPOINT_DIR=folder, RESULT_DIR=folder, FORMAL=True)
+            t.model = torch.nn.Linear(1, 1)
+            t.optimizer = torch.optim.AdamW(t.model.parameters())
+            t.scheduler = torch.optim.lr_scheduler.StepLR(t.optimizer, 1)
+            t._reset_feminine_head = False
+            t.untrained_heads, t.head_coverage = [], {}
+            t.best_val_r, t.best_val_loss, t.patience_counter = .83, .01, 0
+            last, best = Path(folder)/"last.pth", Path(folder)/"best_model.pth"
+            commit_epoch(t, 49, dict(pearson_r=.83, val_loss=.01), True)
+            blob = best.read_bytes()
+            best.unlink()
+            restore_formal(t, torch.load(last, weights_only=True), last)
+            self.assertEqual(blob, best.read_bytes())
+            t.patience_counter = 2
+            commit_epoch(t, 51, dict(pearson_r=.79, val_loss=.03), False)
+            t.best_val_r = .79
+            ck = torch.load(last, weights_only=True)
+            restore_formal(t, ck, last)
+            self.assertEqual((t.start_epoch, t.patience_counter, t.best_val_r, t.best_val_loss),
+                             (52, 2, .83, .01))
+            self.assertFalse(t._is_improved(dict(pearson_r=.8)))
+            self.assertEqual(best.read_bytes(), blob)
+            best.write_bytes(b"damaged")
+            with self.assertRaisesRegex(ValueError, "historical"):
+                restore_formal(t, ck, last)

@@ -697,6 +697,9 @@ def main(argv=None, *, config_only=False):
     if args.formal:
         from predict_p.gt import resolve_gt
         resolve_gt(config, args.gt_excel, args.attribute_gt_dir, formal=True)
+        if args.reset_feminine_head or args.persistent_workers:
+            raise ValueError("Formal runs require reproducible workers and intact heads")
+        config["DATALOADER"]["persistent_workers"] = False
     configure(args, config, training=True)
     if args.seed is not None:
         if not 0 <= args.seed < 2**32:

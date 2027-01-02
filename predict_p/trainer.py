@@ -167,7 +167,10 @@ class Trainer:
 
     def _resume_from_checkpoint(self, ckpt_path: str) -> None:
         """从 checkpoint 恢复模型、优化器、scheduler 和训练状态。"""
-        ckpt = torch.load(ckpt_path, map_location=self.device)
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+        if self.config.get("FORMAL"):
+            from .epoch_state import restore_formal
+            return restore_formal(self, ckpt, Path(ckpt_path))
         from .b1_options import require_match
         strict_b1 = require_match(getattr(self, 'config', {}), ckpt)
         if strict_b1 and self._reset_feminine_head:
@@ -202,10 +205,8 @@ class Trainer:
 
         # 训练状态
         self.start_epoch = int(ckpt.get("epoch", -1)) + 1
-        self.best_val_loss = float(ckpt.get("metrics", {}).get("val_loss", float("inf")))
-        # F02: 同时恢复 best_val_r，避免 resume 后把第一个 epoch 误判为 best
-        self.best_val_r = float(ckpt.get("metrics", {}).get(
-            "pearson_r", ckpt.get("best_val_r", -float("inf"))))
+        self.best_val_loss = float(ckpt.get("best_val_loss", ckpt.get("metrics", {}).get("val_loss", float("inf"))))
+        self.best_val_r = float(ckpt.get("best_val_r", ckpt.get("metrics", {}).get("pearson_r", -float("inf"))))
         # F39: patience 必须恢复，不能归零。
         # 归零会让"中断后续训"比"不中断"多训 patience 个 epoch，改变该折的训练预算，
         # 使同一折两次运行结果不可比，论文里 patience=100 的说法也不再成立。
@@ -621,9 +622,12 @@ class Trainer:
         # F39: 若 start_epoch >= num_epochs（例如 resume 时已达上限），循环不执行，
         # 这两个变量必须先有定义，否则写 DONE 标记时会 UnboundLocalError。
         epoch = self.start_epoch - 1
-        early_stopped = False
-
-        for epoch in range(self.start_epoch, num_epochs):
+        formal = self.config.get("FORMAL", False)
+        early_stopped = formal and self.patience_counter >= patience
+        for epoch in range(self.start_epoch, self.start_epoch if early_stopped else num_epochs):
+            if formal:
+                from .epoch_state import seed_epoch, commit_epoch
+                seed_epoch(self, epoch)
             train_m = self.train_epoch(epoch)
             val_m = self.validate()
 
@@ -648,11 +652,14 @@ class Trainer:
                 self.best_val_r = float(val_m["pearson_r"])
                 self.best_val_loss = float(val_m["val_loss"])   # 仅记录，不再当判据
                 self.patience_counter = 0
-                self._save_best(epoch, {**val_m, "selected_by": "val_pearson_r"})
+                if not formal:
+                    self._save_best(epoch, {**val_m, "selected_by": "val_pearson_r"})
             else:
                 self.patience_counter += 1
 
-            if interval and (epoch + 1) % interval == 0:
+            if formal:
+                commit_epoch(self, epoch, val_m, improved)
+            elif interval and (epoch + 1) % interval == 0:
                 self._save_checkpoint(epoch, val_m)
 
             if self.patience_counter >= patience:
@@ -663,6 +670,8 @@ class Trainer:
         if self.writer:
             self.writer.close()
 
+        if formal and (not np.isfinite(self.best_val_r) or not getattr(self, "_best_sha", None)):
+            raise RuntimeError("No finite validated best checkpoint")
         # F39: 训练结束写完成标记。
         # 只看 best_model.pth 是否存在无法区分「训完」与「训到一半崩了」——
         # 训练过程中每个 val_r 提升的 epoch 都会覆盖 best_model.pth。
@@ -777,8 +786,8 @@ class Trainer:
                                 for k, v in pi.items()}
         return out
 
-    def _save_best(self, epoch: int, metrics: Dict[str, float]) -> None:
-        ckpt = {
+    def _checkpoint(self, epoch, metrics):
+        return {
             "pretrained_info": self._collect_pretrained_info(),
             "epoch": epoch,
             "model_state_dict": self.model.state_dict(),
@@ -790,7 +799,11 @@ class Trainer:
             # F39: 早停计数必须一并落盘，否则续训时 patience 归零会让该折多训 patience 个 epoch
             "patience_counter": int(getattr(self, "patience_counter", 0)),
             "best_val_r": float(getattr(self, "best_val_r", -float("inf"))),
+            "best_val_loss": float(getattr(self, "best_val_loss", float("inf"))),
         }
+
+    def _save_best(self, epoch: int, metrics: Dict[str, float]) -> None:
+        ckpt = self._checkpoint(epoch, metrics)
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / "best_model.pth"
         torch.save(ckpt, ckpt_path)
 
@@ -804,20 +817,7 @@ class Trainer:
 
     def _save_checkpoint(self, epoch: int, metrics: Dict[str, float]) -> None:
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / f"checkpoint_epoch_{epoch+1}.pth"
-        ckpt = {
-            "pretrained_info": self._collect_pretrained_info(),
-            "epoch": epoch,
-            "model_state_dict": self.model.state_dict(),
-            "optimizer_state_dict": self.optimizer.state_dict(),
-            "scheduler_state_dict": self.scheduler.state_dict() if self.scheduler else None,
-            "config": self.config,
-            "fingerprint": self._fingerprint(self.config),
-            "metrics": metrics,
-            # F39: 同上
-            "patience_counter": int(getattr(self, "patience_counter", 0)),
-            "best_val_r": float(getattr(self, "best_val_r", -float("inf"))),
-        }
-        torch.save(ckpt, ckpt_path)
+        torch.save(self._checkpoint(epoch, metrics), ckpt_path)
 
     @torch.no_grad()
     def test(self) -> Dict[str, float]:
