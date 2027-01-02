@@ -13,12 +13,14 @@ MODES = {'B0':(), 'LUT':('lut_only',), 'CAT16':('cat16',),
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data-root', type=Path, required=True)
+    p.add_argument('--gt-excel', type=Path)
     p.add_argument('--phase1-dir',type=Path, default=ROOT/'_local/phase1')
     p.add_argument('--race',nargs='+', choices=['CA','AS','SA','AF'],required=True)
     p.add_argument('--group',nargs='+',choices=MODES,default=['B0','LUT','CAT16'])
     p.add_argument('--seed',nargs='+',type=int,default=[666])
     p.add_argument('--run',action='store_true')
     args = p.parse_args()
+    gt = (args.gt_excel or args.data_root/'gt/toMax_gt.xlsx').resolve()
     out = ROOT/'predict_p/output'
     jobs = {}
     if out.resolve() != out:
@@ -34,7 +36,7 @@ def main():
                 if dest.resolve() != dest or dest.exists() or dest in jobs:
                     raise FileExistsError(f'Duplicate or existing task {dest}')
                 cmd = [sys.executable,'-B',str(ROOT/'predict_p/train.py'),'--model-variant','v3',
-                       '--split-mode','legacy','--multi-head-loss-mask','--race',race,
+                       '--formal','--gt-excel',str(gt),'--split-mode','legacy','--multi-head-loss-mask','--race',race,
                        '--rgb-backbone','simple_cnn','--global-backbone','simple_cnn',
                        '--data-root',str(args.data_root.resolve()),'--output-root',str(out),
                        '--exp-name',name,'--num-workers','4','--batch-size','16','--seed',str(seed)]

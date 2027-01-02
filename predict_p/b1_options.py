@@ -3,6 +3,7 @@ from pathlib import Path
 
 
 def add_options(parser):
+    parser.add_argument('--formal', action='store_true', help='Verify the approved v3 bundle and lock this run')
     parser.add_argument('--color-adapter', choices=['none','cat16','lut_only'], default=None,
                         help='Phase1 measured CAT16, LUT round trip only, or legacy input')
     parser.add_argument('--phase1-dir', help='Directory with measured scenes.csv and both ipv18 LUTs')

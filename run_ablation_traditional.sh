@@ -50,7 +50,7 @@ run_one () {
   echo "=== $EXP  race=$RACE  $args_str ==="
   local CMD=("$PY" predict_p/train.py
     --model-variant v3 --split-mode legacy --race "$RACE"
-    --multi-head-loss-mask
+    --formal --multi-head-loss-mask
     --data-root "$DATA" --output-root "$OUT" --gt-excel "$GT"
     --exp-name "$EXP" --num-workers "$NW" --batch-size "$BS" --seed "$SEED")
   # shellcheck disable=SC2206

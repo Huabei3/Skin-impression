@@ -929,18 +929,10 @@ def main():
             config["ATTRIBUTE_HEAD_NAMES"] = [s.strip() for s in str(args.attributes).split(",") if s.strip()]
     if args.model_backbone is not None:
         config["MODEL_BACKBONE"] = str(args.model_backbone)      # F13
-    # F41（2026-12-14）：补上与 train.py:557-565 一致的 ATTRIBUTE_GT_DIR 推导。
-    # 缺这一段时，test_only 的 config 里 ATTRIBUTE_GT_DIR 为 None，
-    # create_data_loaders → FacialPreferenceDataset → _guard_attribute_gt (F08) 直接抛错：
-    #   "[attr-gt] 声明了 10 个属性 head，但没加载到任何属性 GT（attribute_gt_dir 为空）"
-    # 训练侧有推导、推理侧没有 —— 是 F13「CLI 不对齐」的遗留。
-    if config.get("ATTRIBUTE_HEAD_NAMES"):
-        if getattr(args, "attribute_gt_dir", None) is not None:
-            config["ATTRIBUTE_GT_DIR"] = str(Path(args.attribute_gt_dir))
-        elif getattr(args, "data_root", None) is not None:
-            config["ATTRIBUTE_GT_DIR"] = str(Path(args.data_root) / "gt")
-        else:
-            config["ATTRIBUTE_GT_DIR"] = str(Path(config["GT_EXCEL_PATH"]).parent)
+    from predict_p.gt import resolve_gt
+    if args.formal:
+        config["NAN_HANDLING"] = "loss_mask"
+    resolve_gt(config, args.gt_excel, args.attribute_gt_dir, formal=args.formal)
     if args.no_pretrained:
         config["MODEL"]["face_stream"]["rgb_pretrained"] = False
         config["MODEL"]["global_stream"]["pretrained"] = False
@@ -998,8 +990,8 @@ def main():
     # 加载 per-attribute GT（multi-head 与单头都要用：7.3 起单头也按图名取真实 GT）
     per_attr_gt = None
     per_attr_lab = None
-    if args.data_root:
-        gt_dir = Path(args.data_root) / "gt"
+    if args.data_root or args.gt_excel or args.attribute_gt_dir or args.formal:
+        gt_dir = Path(config["ATTRIBUTE_GT_DIR"])
         logger.info(f"Loading per-attribute GT from {gt_dir} ...")
         per_attr_gt, per_attr_lab = load_per_attribute_gt(str(gt_dir))
         logger.info(f"  Loaded GT for {len(ALL_ATTRIBUTES)} attributes × {len(per_attr_gt)} samples")

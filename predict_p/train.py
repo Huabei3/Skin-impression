@@ -675,12 +675,8 @@ def main(argv=None, *, config_only=False):
                     logger.warning(f"Unknown attribute: {name}, valid: {_ALL_ATTRIBUTES}")
             config["ATTRIBUTE_HEAD_NAMES"] = [n for n in selected if n in valid_set]
 
-        if args.attribute_gt_dir is not None:
-            config["ATTRIBUTE_GT_DIR"] = str(Path(args.attribute_gt_dir))
-        elif args.data_root is not None and args.gt_excel is None:
-            config["ATTRIBUTE_GT_DIR"] = str(Path(args.data_root) / "gt")
-        else:
-            config["ATTRIBUTE_GT_DIR"] = str(Path(config["GT_EXCEL_PATH"]).parent)
+        from predict_p.gt import resolve_gt
+        resolve_gt(config, args.gt_excel, args.attribute_gt_dir)
         if args.gt_excel and not args.attribute_gt_dir:
             for name in config["ATTRIBUTE_HEAD_NAMES"]:
                 book = Path(config["ATTRIBUTE_GT_DIR"]) / f"toMax_gt_{name}.xlsx"
@@ -698,6 +694,9 @@ def main(argv=None, *, config_only=False):
     log_level = getattr(logging, log_level_name, logging.INFO)
     logging.basicConfig(level=log_level, format="%(asctime)s - %(levelname)s - %(message)s", force=True)
 
+    if args.formal:
+        from predict_p.gt import resolve_gt
+        resolve_gt(config, args.gt_excel, args.attribute_gt_dir, formal=True)
     configure(args, config, training=True)
     if args.seed is not None:
         if not 0 <= args.seed < 2**32:

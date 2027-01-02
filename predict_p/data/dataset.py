@@ -115,7 +115,7 @@ class FacialPreferenceDataset(Dataset):
                  nan_handling: str = "loss_mask",
                  image_resize_mode: str = "pad",
                  mask_root: Optional[str] = None, phase1=None,
-                 _skin_mask_pool: bool = False):
+                 _skin_mask_pool: bool = False, formal: bool = False):
         """
         初始化数据集
         
@@ -156,6 +156,7 @@ class FacialPreferenceDataset(Dataset):
         if self.resize_mode not in {"pad", "stretch"}:
             raise ValueError(f"未知 image_resize_mode: {self.resize_mode}")
         # F37: 场景级皮肤 mask 根目录（{mask_root}/{scene_person}/{scene}.JPG）
+        self.formal = formal
         self._mask_root = Path(mask_root or config_mask_root_default())
         self._skin_mask_pool = bool(_skin_mask_pool)  # B2: 由 create_data_loaders 经 **color 传入
         self.load_uv = bool(load_uv)
@@ -191,6 +192,8 @@ class FacialPreferenceDataset(Dataset):
             for _attr in self._attr_names:
                 _fp = _gt_dir / f"toMax_gt_{_attr}.xlsx"
                 if not _fp.exists():
+                    if self.formal:
+                        raise FileNotFoundError(_fp)
                     logger.warning(f"[attr-gt] missing {_fp}")
                     continue
                 _xls = pd.ExcelFile(_fp)
@@ -454,6 +457,10 @@ class FacialPreferenceDataset(Dataset):
                 face_uv_path = self.face_uv_root / scene_person / face_uv_filename
                 
                 # 检查文件是否存在（全局图若缺失，则回退到人脸RGB路径）
+                if self.formal:
+                    for image in (face_rgb_path, global_rgb_path):
+                        if not image.is_file() or not image.stat().st_size:
+                            raise FileNotFoundError(f"{original_name}: {image}")
                 if not face_rgb_path.exists():
                     logger.warning(f"RGB file not found: {face_rgb_path}")
                     continue
@@ -1529,7 +1536,7 @@ def create_data_loaders(config: Dict) -> Tuple[DataLoader, DataLoader, DataLoade
     # 前缀已精确控制 train/val/test 分配，编号过滤只用于限定数据范围
     _train_ids = norm_train_ids
     _test_ids = norm_test_ids
-    color = {}
+    color = {"formal": bool(config.get("FORMAL"))}
     if config.get('PRIOR_COLOR_ADAPTER', 'none') != 'none':
         from .phase1 import Phase1
         color['phase1'] = Phase1(config['PHASE1_DIR'], config['PRIOR_COLOR_ADAPTER'])
