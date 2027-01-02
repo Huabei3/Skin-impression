@@ -65,3 +65,23 @@ class ResumeTests(unittest.TestCase):
             best.write_bytes(b"damaged")
             with self.assertRaisesRegex(ValueError, "historical"):
                 restore_formal(t, ck, last)
+
+class InferenceTests(unittest.TestCase):
+    def test_strict(self):
+        import torch
+        from predict_p.test_only import load_exact
+        with tempfile.TemporaryDirectory() as folder:
+            model = torch.nn.Linear(3, 2)
+            file = Path(folder)/"best_model.pth"
+            def save(**kwargs):
+                torch.save(dict(config={}, model_state_dict=kwargs), file)
+            with self.assertRaises(FileNotFoundError):
+                load_exact(model, {}, file)
+            save(**model.state_dict())
+            load_exact(model, {}, file)
+            save(weight=model.weight)
+            with self.assertRaisesRegex(ValueError, "missing"):
+                load_exact(model, {}, file)
+            save(weight=model.weight, bias=torch.full((2,), float("nan")))
+            with self.assertRaisesRegex(ValueError, "Invalid weight"):
+                load_exact(model, {}, file)

@@ -272,6 +272,79 @@ def _detect_ckpt_face_only(ckpt_path) -> bool:
         return False
 
 
+def load_exact(model, config, path):
+    from predict_p.b1_options import require_match
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    ck = torch.load(path, map_location="cpu", weights_only=True)
+    saved = ck.get("config", {})
+    require_match(config, ck)
+    if bool(saved.get("FORMAL")) != bool(config.get("FORMAL")):
+        raise ValueError("Use --formal for formal checkpoints only")
+    if config.get("FORMAL"):
+        if not ck.get("is_best") or ck.get("formal_epoch") != 1:
+            raise ValueError("Formal evaluation requires a selected best")
+        for key, value in saved.items():
+            if key not in EVAL_OVERRIDES and config.get(key) != value:
+                raise ValueError(f"Checkpoint mismatch: {key}")
+    for key in ("ATTRIBUTE_HEAD_NAMES", "MODEL_VARIANT", "MULTI_HEAD", "LAB_DELTA_CHANNELS"):
+        if key in saved and saved[key] != config.get(key):
+            raise ValueError(f"Checkpoint mismatch: {key}")
+    sd = ck["model_state_dict"]
+    current = model.state_dict()
+    if current.keys() != sd.keys():
+        raise ValueError(f"Weight keys differ: missing={sorted(current.keys()-sd.keys())[:6]}, "
+                         f"unexpected={sorted(sd.keys()-current.keys())[:6]}")
+    for key, tensor in sd.items():
+        ref = current[key]
+        if tensor.shape != ref.shape or tensor.dtype != ref.dtype or not torch.isfinite(tensor).all():
+            raise ValueError(f"Invalid weight: {key}")
+    model.load_state_dict(sd, strict=True)
+
+
+EVAL_OVERRIDES = {"OUTPUT_DIR", "OUTPUT_ROOT", "RESULT_DIR", "LOG_DIR", "CHECKPOINT_DIR",
+                  "SPLIT_EXPORT_PATH", "DATALOADER", "LOGGING", "LOCKED_EVAL_ONLY"}
+
+
+def formal_eval(args):
+    """Use the exact recorded training configuration. No architecture guessing."""
+    import tempfile
+    from predict_p.gt import resolve_gt
+    from predict_p.data.phase1 import Phase1
+    if not args.resume or args.split == "train":
+        raise ValueError("--formal requires --resume PATH/best_model.pth and val or test")
+    allowed = {"--formal", "--resume", "--output-root", "--split", "--num-workers"}
+    for token in sys.argv[1:]:
+        if token.startswith("--") and token.partition("=")[0] not in allowed:
+            raise ValueError(f"{token}: formal evaluation reads training options from the checkpoint")
+    path = Path(args.resume).resolve(strict=True)
+    ck = torch.load(path, map_location="cpu", weights_only=True)
+    cfg = ck["config"]
+    if not cfg.get("FORMAL") or not ck.get("is_best") or path.name != "best_model.pth":
+        raise ValueError("Expected a formal best_model.pth")
+    del ck
+    resolve_gt(cfg, attributes=cfg["ATTRIBUTE_GT_DIR"], formal=True)
+    if cfg.get("B1_SHA") and Phase1(cfg["PHASE1_DIR"], cfg["PRIOR_COLOR_ADAPTER"]).sha != cfg["B1_SHA"]:
+        raise ValueError("B1 assets changed")
+    train_dir = Path(cfg["OUTPUT_DIR"]).resolve()
+    root = Path(args.output_root or (train_dir.parent / "evaluations")).resolve()
+    if root.is_relative_to(train_dir) or root.is_relative_to(path.parent.parent):
+        raise ValueError("Keep inference artifacts outside the training run")
+    root.mkdir(exist_ok=True, parents=True)
+    dest = Path(tempfile.mkdtemp(prefix=f"{train_dir.name}_{args.split}_", dir=root))
+    cfg.update(OUTPUT_ROOT=str(root), OUTPUT_DIR=str(dest), RESULT_DIR=str(dest/"results"),
+               LOG_DIR=str(dest/"logs"), CHECKPOINT_DIR=str(dest/"checkpoints"),
+               LOGGING={"tensorboard":False}, SPLIT_EXPORT_PATH=None, LOCKED_EVAL_ONLY=True,
+               DATALOADER=dict(cfg["DATALOADER"], num_workers=args.num_workers))
+    args.model_variant, args.multi_head, args.attributes = "v3", True, ",".join(ALL_ATTRIBUTES)
+    args.gt_excel, args.output_root = cfg["GT_EXCEL_PATH"], str(dest)
+    args.data_root = str(Path(cfg["GLOBAL_RGB_ROOT"]).parent)
+    args.rgb_backbone = cfg["MODEL"]["face_stream"]["rgb_backbone"]
+    args.global_backbone = cfg["MODEL"]["global_stream"]["backbone"]
+    args.race = cfg.get("RACE", train_dir.name)
+    return cfg
+
+
 def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str = "test") -> Dict:
     """
     跑推理。multi-head 时保留全部 10 列预测。
@@ -281,92 +354,9 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
     else:
         ckpt_path = Path(trainer.config["CHECKPOINT_DIR"]) / "best_model.pth"
 
-    if ckpt_path.exists():
-        ckpt = torch.load(ckpt_path, map_location=trainer.device)
-        from predict_p.b1_options import require_match
-        if require_match(trainer.config, ckpt):
-            trainer.model.load_state_dict(ckpt['model_state_dict'], strict=True)
-        old_sd = ckpt["model_state_dict"]
-
-        # ── 通用 key 重映射：向后兼容所有旧实验 checkpoint 格式 ──
-        # R1: face_stream.rgb_branch.backbone → backbone_raw
-        #     (FaceStreamV3 将 backbone 改名为 backbone_raw，但 global_stream 没改，所以不要碰 global)
-        # R2: score_head.heads.{attr} → score_heads.{attr}
-        # R3: fusion.concat_mlp → fusion.out (ablation_concat 系列)
-        new_sd: Dict[str, torch.Tensor] = {}
-        remap_log: List[str] = []
-        for k, v in old_sd.items():
-            nk = k
-            nk = nk.replace("face_stream.rgb_branch.backbone.", "face_stream.rgb_branch.backbone_raw.")  # R1
-            nk = nk.replace("score_head.heads.", "score_heads.")  # R2
-            nk = nk.replace("fusion.concat_mlp.", "fusion.out.")   # R3
-            if nk != k:
-                remap_log.append(k)
-            new_sd[nk] = v
-
-        if remap_log:
-            logger.info(f"Key remapped ({len(remap_log)} keys): [{remap_log[0]} → ...]")
-
-        # 兼容旧 concat 架构：旧模型 face_stream.fusion 就是投影层，新模型多了
-        # fusion.face_proj / fusion.global_proj 额外投影层（无旧等价物）。
-        # 将它们初始化为恒等映射（eye + zero bias），使 fusion.out（来自 concat_mlp）能直接处理原特征。
-        model_state = trainer.model.state_dict()
-        model_keys = set(model_state.keys())
-        for proj_name in ["fusion.face_proj.weight", "fusion.face_proj.bias",
-                          "fusion.global_proj.weight", "fusion.global_proj.bias"]:
-            if proj_name in model_keys and proj_name not in new_sd:
-                with torch.no_grad():
-                    tensor = model_state[proj_name]
-                    if "weight" in proj_name and tensor.ndim == 2 and tensor.size(0) == tensor.size(1):
-                        nn.init.eye_(tensor)     # 方阵 → 恒等
-                    else:
-                        nn.init.zeros_(tensor)   # bias → 0
-                    new_sd[proj_name] = tensor
-                logger.info(f"[compat] Initialized {proj_name} as identity/zero (new layer, no old weights)")
-        for k in list(new_sd.keys()):
-            if k.startswith("score_heads."):
-                # 提取 attr_name 之后的部分: "score_heads.01Preference.net.0.weight" → "score_head.net.0.weight"
-                rest = k[len("score_heads."):]
-                dot_idx = rest.find(".")
-                if dot_idx > 0:
-                    alias_k = "score_head." + rest[dot_idx + 1:]
-                else:
-                    alias_k = "score_head." + rest
-                if alias_k in model_keys and alias_k not in new_sd:
-                    new_sd[alias_k] = new_sd[k]
-
-        # 尝试 strict=True 加载；失败则用 strict=False 并给出清晰诊断
-        try:
-            trainer.model.load_state_dict(new_sd, strict=True)
-            logger.info(f"Loaded checkpoint from {ckpt_path} (strict match)")
-        except RuntimeError as strict_err:
-            # 区分"安全缺失"（如 face_only 缺 global_stream）与"危险缺失"
-            missing, unexpected = trainer.model.load_state_dict(new_sd, strict=False)
-            major_missing = [k for k in missing if "num_batches_tracked" not in k]
-            # F13: 缺失的是 score head ⇒ 说明 --attributes 与 ckpt 头不一致，
-            #      这些头会被随机初始化，指标毫无意义，必须中止而不是照常出表。
-            missing_heads = [k for k in major_missing if k.startswith(("score_heads.", "score_head."))]
-            if missing_heads:
-                raise RuntimeError(
-                    f"checkpoint 与当前模型的预测头不一致：{len(missing_heads)} 个 head 参数缺失"
-                    f"（例：{missing_heads[:3]}）。请让 --attributes 与 ckpt 的 "
-                    f"config['ATTRIBUTE_HEAD_NAMES'] 一致（不传 --attributes 会自动读取）。"
-                )
-            if major_missing:
-                logger.warning(
-                    f"Checkpoint loaded with strict=False: "
-                    f"{len(major_missing)} untrained keys (random init), "
-                    f"{len(unexpected)} unused keys"
-                )
-                for mk in major_missing[:8]:
-                    logger.warning(f"  Missing (random init): {mk}")
-                if len(major_missing) > 8:
-                    logger.warning(f"  ... and {len(major_missing) - 8} more")
-            else:
-                logger.info(f"Loaded checkpoint from {ckpt_path} (strict=False, minor BN buffers only)")
-    else:
-        logger.warning(f"Checkpoint not found: {ckpt_path}")
-
+    if ckpt_path.is_dir():
+        ckpt_path = ckpt_path / "best_model.pth"
+    load_exact(trainer.model, trainer.config, ckpt_path)
     trainer.model.eval()
 
     split = split.lower().strip()
@@ -378,6 +368,12 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
         loader = trainer.test_loader
     logger.info(f"Running inference on {split} set ({len(loader.dataset)} samples)")
 
+    if split == "train":
+        # No shuffling, dropped rows or stochastic training transforms in exported inference.
+        import copy
+        ds = copy.copy(loader.dataset)
+        ds.split, ds.transform = "test", trainer.test_loader.dataset.transform
+        loader = torch.utils.data.DataLoader(ds, batch_size=loader.batch_size, shuffle=False)
     all_pred = []
     all_centers = []  # A9
     all_meta = []
@@ -402,7 +398,7 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
             with scaler_ctx:
                 model_out = trainer.model(face_rgb, face_uv, global_rgb,
                                           stat_features=stat_features, lab_point=lab_point,
-                                          skin_mask=batch.get("skin_mask", None))
+                                          skin_mask=trainer._get_skin_mask_from_batch(batch))
 
             # A9: handle tuple (scores, centers)
             if isinstance(model_out, tuple):
@@ -412,6 +408,8 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
             else:
                 pred_logits = model_out
 
+            if not torch.isfinite(pred_logits).all() or (has_centers and not torch.isfinite(pred_centers).all()):
+                raise FloatingPointError("Non-finite prediction")
             all_pred.append(torch.sigmoid(pred_logits).cpu())
 
     # 从 loader.dataset 收集 metadata
@@ -423,9 +421,11 @@ def run_test_with_metadata(trainer: Trainer, ckpt_path: str = None, split: str =
         })
 
     ps = torch.cat(all_pred, dim=0).numpy()
-    n = min(ps.shape[0], len(all_meta))
-    ps = ps[:n]
-    all_meta = all_meta[:n]
+    n = ps.shape[0]
+    if n != len(all_meta) or len({r["original_name"] for r in all_meta}) != n:
+        raise ValueError("Expected exactly one prediction per image")
+    if trainer.config.get("FORMAL") and ps.shape != (n, len(ALL_ATTRIBUTES)):
+        raise ValueError("Unexpected head count")
 
     result = {"predictions": ps, "metadata": all_meta}
     if has_centers:
@@ -687,6 +687,7 @@ def export_to_xlsx(
     ws1.cell(row=1, column=2, value="Value").font = header_font
     ws1.cell(row=1, column=2).fill = header_fill
     param_items = [
+        ("checkpoint", getattr(args, "resume", None)),
         ("model_variant", getattr(args, "model_variant", None) or "v1"),
         ("rgb_backbone", getattr(args, "rgb_backbone", None) or "simple_cnn"),
         ("global_backbone", getattr(args, "global_backbone", None) or "simple_cnn"),
@@ -734,7 +735,7 @@ def export_to_xlsx(
 
         # ---- Lab 三件套：pred / ori / target（RawData 与 DeltaE 共用，先算）----
         pred_lab = ori_lab = gt_lab = None
-        if has_centers:
+        if has_centers and attr not in _dead:
             centers = result["centers"]  # (N, 3*C)
             c_start = col_idx * 3
             pred_lab = centers[:, c_start:c_start + 3].copy()  # (N, 3) delta 或 raw
@@ -756,7 +757,7 @@ def export_to_xlsx(
                             pred_lab=pred_lab, ori_lab=ori_lab, tgt_lab=gt_lab)
 
         # deltaE2000 sheets (A9/A10/A13/A14/A15)
-        if has_centers:
+        if has_centers and attr not in _dead:
             write_deltae_sheets(wb, suffix, pred_lab, gt_lab, metadata,
                                 header_font, header_fill, thin_border)
 
@@ -859,7 +860,13 @@ def main():
     from predict_p.b1_options import add_options, configure
     add_options(parser)
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, force=True)
+    config = formal_eval(args) if args.formal else legacy_config(args)
+    evaluate_config(args, config)
 
+
+def legacy_config(args):
+    from predict_p.b1_options import configure
     config = Config.get_config_dict()
     if args.data_root:
         dr = Path(args.data_root)
@@ -930,8 +937,6 @@ def main():
     if args.model_backbone is not None:
         config["MODEL_BACKBONE"] = str(args.model_backbone)      # F13
     from predict_p.gt import resolve_gt
-    if args.formal:
-        config["NAN_HANDLING"] = "loss_mask"
     resolve_gt(config, args.gt_excel, args.attribute_gt_dir, formal=args.formal)
     if args.no_pretrained:
         config["MODEL"]["face_stream"]["rgb_pretrained"] = False
@@ -985,6 +990,10 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s", force=True)
 
     configure(args, config, training=False)
+    return config
+
+
+def evaluate_config(args, config):
     trainer = Trainer(config)
 
     # 加载 per-attribute GT（multi-head 与单头都要用：7.3 起单头也按图名取真实 GT）

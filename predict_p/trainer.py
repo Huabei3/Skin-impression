@@ -822,8 +822,14 @@ class Trainer:
     @torch.no_grad()
     def test(self) -> Dict[str, float]:
         ckpt_path = Path(self.config["CHECKPOINT_DIR"]) / "best_model.pth"
+        if not ckpt_path.is_file():
+            raise FileNotFoundError(ckpt_path)
+        if self.config.get("FORMAL"):
+            from .epoch_state import file_sha
+            if file_sha(ckpt_path) != self._best_sha:
+                raise ValueError("Best checkpoint changed before test")
         if ckpt_path.exists():
-            ckpt = torch.load(ckpt_path, map_location=self.device)
+            ckpt = torch.load(ckpt_path, map_location=self.device, weights_only=True)
             from .b1_options import require_match
             require_match(self.config, ckpt)
             self.model.load_state_dict(ckpt["model_state_dict"], strict=True)
