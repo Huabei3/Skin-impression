@@ -700,6 +700,8 @@ def main(argv=None, *, config_only=False):
         if args.reset_feminine_head or args.persistent_workers:
             raise ValueError("Formal runs require reproducible workers and intact heads")
         config["DATALOADER"]["persistent_workers"] = False
+        from predict_p.formal import prepare
+        prepare(config, args)
     configure(args, config, training=True)
     if args.seed is not None:
         if not 0 <= args.seed < 2**32:
@@ -713,6 +715,14 @@ def main(argv=None, *, config_only=False):
         torch.cuda.manual_seed(config["RANDOM_SEED"])
 
     resume_path = str(Path(args.resume)) if args.resume else None
+    if args.formal:
+        from predict_p.formal import run_directory, finish
+        with run_directory(config, resume_path) as folder:
+            trainer = Trainer(config, resume_path=resume_path)
+            trainer.train()
+            trainer.test()
+            finish(config, folder, trainer)
+        return
     trainer = Trainer(config, resume_path=resume_path, reset_feminine_head=args.reset_feminine_head)
     trainer.train()
     trainer.test()

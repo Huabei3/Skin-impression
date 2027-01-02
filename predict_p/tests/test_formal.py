@@ -85,3 +85,41 @@ class InferenceTests(unittest.TestCase):
             save(weight=model.weight, bias=torch.full((2,), float("nan")))
             with self.assertRaisesRegex(ValueError, "Invalid weight"):
                 load_exact(model, {}, file)
+
+class LockTests(unittest.TestCase):
+    def test_collision_and_resume(self):
+        from filelock import Timeout
+        from predict_p.formal import run_directory
+        with tempfile.TemporaryDirectory() as folder:
+            cfg = dict(OUTPUT_DIR=str(Path(folder)/"run"), RANDOM_SEED=666)
+            with run_directory(cfg, None) as run:
+                with self.assertRaises(Timeout), run_directory(cfg, None):
+                    pass
+            with self.assertRaises(FileExistsError), run_directory(cfg, None):
+                pass
+            last = run/"checkpoints/last.pth"
+            last.parent.mkdir()
+            last.touch()
+            with run_directory(cfg, last):
+                pass
+            with self.assertRaises(ValueError), run_directory(dict(cfg, RANDOM_SEED=42), last):
+                pass
+
+    def test_image_content_and_split(self):
+        from types import SimpleNamespace
+        from predict_p.formal import verify_data
+        with tempfile.TemporaryDirectory() as folder:
+            cfg = dict(OUTPUT_DIR=folder)
+            f = Path(folder)/"a.jpg"
+            f.write_bytes(b"abc")
+            def loader(key):
+                item = dict(original_name=key, face_rgb_path=str(f), global_rgb_path=str(f))
+                return SimpleNamespace(dataset=SimpleNamespace(data_items=[item]))
+            loaders = [loader(k) for k in "abc"]
+            verify_data(cfg, loaders)
+            verify_data(cfg, loaders, resume=True)
+            with self.assertRaises(ValueError):
+                verify_data(cfg, list(reversed(loaders)), resume=True)
+            f.write_bytes(b"xyz")
+            with self.assertRaises(ValueError):
+                verify_data(dict(cfg, LOCKED_EVAL_ONLY=True), loaders)

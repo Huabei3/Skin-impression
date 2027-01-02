@@ -36,6 +36,9 @@ class Trainer:
 
         logger.info("Loading datasets...")
         self.train_loader, self.val_loader, self.test_loader = create_data_loaders(self.config)
+        if config.get("FORMAL"):
+            from .formal import verify_data
+            verify_data(config, [self.train_loader, self.val_loader, self.test_loader], resume=bool(resume_path))
         if config.get("PAIR_NUMERIC_GUARD"):
             for loader in (self.train_loader, self.val_loader, self.test_loader):
                 if loader is not None:
@@ -730,6 +733,8 @@ class Trainer:
             logger.info(f"[F39] TRAINING_DONE.json written "
                         f"(epochs={payload['last_epoch']}, early_stopped={early_stopped})")
         except Exception as e:  # noqa: BLE001
+            if self.config.get("FORMAL"):
+                raise
             logger.warning(f"[F39] failed to write TRAINING_DONE.json: {e}")
 
     @staticmethod

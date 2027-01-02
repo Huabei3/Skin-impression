@@ -49,8 +49,9 @@ def main():
     for dest,cmd in jobs.items():
         print(shlex.join(cmd),flush=True)
         if args.run:
-            dest.mkdir(parents=True,exist_ok=False)
             subprocess.run(cmd,cwd=ROOT,check=True)
+            if not (dest/"COMPLETE.json").is_file():
+                raise RuntimeError("Missing formal completion manifest")
             for artifact in ['TRAINING_DONE.json','test_metrics.json']:
                 if not (dest/'results'/artifact).is_file():
                     raise RuntimeError(f'{artifact} missing in {dest}')

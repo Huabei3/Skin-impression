@@ -323,6 +323,8 @@ def formal_eval(args):
     if not cfg.get("FORMAL") or not ck.get("is_best") or path.name != "best_model.pth":
         raise ValueError("Expected a formal best_model.pth")
     del ck
+    from predict_p.formal import verify_eval
+    verify_eval(path, cfg)
     resolve_gt(cfg, attributes=cfg["ATTRIBUTE_GT_DIR"], formal=True)
     if cfg.get("B1_SHA") and Phase1(cfg["PHASE1_DIR"], cfg["PRIOR_COLOR_ADAPTER"]).sha != cfg["B1_SHA"]:
         raise ValueError("B1 assets changed")
