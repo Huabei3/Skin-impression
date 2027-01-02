@@ -502,6 +502,7 @@ def main(argv=None, *, config_only=False):
     from predict_p.b1_options import add_options, configure
     add_options(parser)
     parser.add_argument('--seed', type=int, default=None)
+    parser.add_argument("--mask-root", help="B2 scene mask directory")
     args = parser.parse_args(argv)
 
     config = Config.get_config_dict()

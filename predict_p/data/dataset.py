@@ -20,6 +20,31 @@ import openpyxl
 logger = logging.getLogger(__name__)
 
 
+def read_required_mask(item, root):
+    name = item["original_name"]
+    path = item.get("mask_path")
+    if not path:
+        raise FileNotFoundError(f"B2 {name}: missing skin mask under {root}")
+    try:
+        with Image.open(path) as src:
+            src.verify()
+        with Image.open(path) as src:
+            mask = src.convert("L")
+    except Exception as exc:
+        raise ValueError(f"B2 {name}: cannot decode mask {path}") from exc
+    if mask.getbbox() is None:
+        raise ValueError(f"B2 {name}: empty mask {path}")
+    return mask
+
+
+def check_transformed_mask(mask, item):
+    # Three stride-2 stages of the formal global SimpleCNN followed by nearest pooling.
+    size = tuple((v + 7) // 8 for v in mask.shape[-2:])
+    small = torch.nn.functional.interpolate(mask.unsqueeze(0), size=size, mode="nearest")
+    if mask.shape[0] != 1 or not torch.isfinite(mask).all() or small.sum() <= 1e-6:
+        raise ValueError(f"B2 {item['original_name']}: empty transformed mask {item['mask_path']}")
+
+
 def _resize_keep_aspect(img: "Image.Image", size) -> "Image.Image":
     """F07: 等比缩放到能放进 `size` 的最大尺寸，再用黑色居中填充到 `size`。
 
@@ -513,7 +538,7 @@ class FacialPreferenceDataset(Dataset):
                 if getattr(self, "_skin_mask_pool", False):
                     _scene = original_name.rsplit("_", 1)[0] if "_" in original_name else original_name
                     _scene = re.sub(r"^[fm]\d{2}[ir]", "", _scene) or _scene
-                    for _stem_cand in {_scene, _scene.upper(), _scene.lower()}:
+                    for _stem_cand in dict.fromkeys((_scene, _scene.upper(), _scene.lower())):
                         for _ext in (".JPG", ".jpg", ".png", ".PNG"):
                             for _cand in (self._mask_root / scene_person / f"{_stem_cand}{_ext}",):
                                 if _cand.is_file():
@@ -1231,7 +1256,10 @@ class FacialPreferenceDataset(Dataset):
         
         # B2: 加载场景级皮肤 mask（与 global_rgb 同尺寸），后面跟同样的 resize/flip/rotate
         skin_mask_img = None
-        if getattr(self, "_skin_mask_pool", False) and data_item.get("mask_path"):
+        strict_mask = getattr(self, "formal", False) and getattr(self, "_skin_mask_pool", False)
+        if strict_mask:
+            skin_mask_img = read_required_mask(data_item, self._mask_root)
+        elif getattr(self, "_skin_mask_pool", False) and data_item.get("mask_path"):
             try:
                 skin_mask_img = Image.open(data_item["mask_path"]).convert("L")
             except Exception:
@@ -1416,6 +1444,8 @@ class FacialPreferenceDataset(Dataset):
         # 缺失/读取失败的样本用「全 1 mask」（= 平均池化，等价于未启用 B2），并计数。
         if getattr(self, "_skin_mask_pool", False):
             if skin_mask_img is not None:
+                if strict_mask:
+                    check_transformed_mask(skin_mask_t, data_item)
                 out['skin_mask'] = skin_mask_t
             else:
                 out['skin_mask'] = torch.ones_like(face_rgb[:1])   # (1,H,W) 全 1

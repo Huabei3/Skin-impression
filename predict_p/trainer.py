@@ -251,6 +251,8 @@ class Trainer:
         """B2: batch 里的 skin_mask (B,1,H,W) → device；没有则 None（不启用加权池化）。"""
         sm = batch.get("skin_mask", None)
         if sm is None:
+            if self.config.get("FORMAL") and self.config.get("PRIOR_SKIN_MASK_POOL"):
+                raise ValueError(f"B2 mask missing in batch: {batch.get('original_name')}")
             return None
         return sm.to(self.device, non_blocking=True)
 

@@ -226,6 +226,8 @@ class PredictPNetwork(nn.Module):
         lab_point: Optional[torch.Tensor] = None,          # A13/A14/A15
         skin_mask: Optional[torch.Tensor] = None,         # B2: (B,1,H,W) 皮肤掩膜
     ) -> torch.Tensor:
+        if self.config.get("FORMAL") and self.config.get("PRIOR_SKIN_MASK_POOL") and skin_mask is None:
+            raise ValueError("Formal B2 requires a skin mask")
         # ── true_cross_attn: token 序列路径 ──
         # 与向量路径完全独立，不影响 gated / cross_attn / face_only 等原有逻辑。
         if hasattr(self, 'color_adapter'):

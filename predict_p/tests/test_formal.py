@@ -153,3 +153,29 @@ class CacheTests(unittest.TestCase):
                 a.cache_version = "other"
                 a.cached(*args)
                 self.assertEqual(convert.call_count, 2)
+
+class MaskTests(unittest.TestCase):
+    def test_missing_corrupt_empty_valid_and_lost(self):
+        from PIL import Image
+        import torch
+        from predict_p.data.dataset import read_required_mask, check_transformed_mask
+        with tempfile.TemporaryDirectory() as d:
+            item = {"original_name":"f04ih7k_01"}
+            with self.assertRaisesRegex(FileNotFoundError, "f04ih7k_01"):
+                read_required_mask(item, d)
+            path = Path(d)/"h7k.png"
+            item["mask_path"] = str(path)
+            path.write_bytes(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "f04ih7k_01"):
+                read_required_mask(item, d)
+            Image.new("L", (8,8)).save(path)
+            with self.assertRaisesRegex(ValueError, "f04ih7k_01"):
+                read_required_mask(item, d)
+            Image.new("L", (8,8), 255).save(path)
+            self.assertEqual(read_required_mask(item,d).mode, "L")
+            t = torch.zeros(1,224,224)
+            t[0,1,1] = 1
+            with self.assertRaisesRegex(ValueError, "f04ih7k_01"):
+                check_transformed_mask(t,item)
+            t[0,8,8] = 1
+            check_transformed_mask(t,item)

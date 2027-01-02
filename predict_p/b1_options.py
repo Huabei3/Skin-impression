@@ -21,6 +21,14 @@ def configure(args, cfg, *, training):
     # ---- B2/B3 开关：先记录进 config（不依赖 B1 的 output 约束）----
     if getattr(args, 'skin_mask_pool', False):
         cfg['PRIOR_SKIN_MASK_POOL'] = True
+        if cfg.get('FORMAL'):
+            if (cfg.get('ABLATION_FACE_ONLY') or cfg.get('ABLATION_FUSION_TYPE') == 'true_cross_attn'
+                    or cfg['MODEL']['global_stream']['backbone'] != 'simple_cnn'):
+                raise ValueError("Formal B2 requires the SimpleCNN global pooling path")
+            root = args.mask_root or (Path(args.data_root)/'mask' if args.data_root else None)
+            if not root:
+                raise ValueError("Formal B2 requires --mask-root or --data-root")
+            cfg['MASK_ROOT'] = str(Path(root).resolve())
     if getattr(args, 'illum_film', False):
         cfg['PRIOR_ILLUMINANT_FILM'] = True
     mode = args.color_adapter or 'none'

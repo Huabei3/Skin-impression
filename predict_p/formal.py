@@ -84,6 +84,8 @@ def verify_data(cfg, loaders, *, resume=False):
                     raise ValueError(f"{key}: missing {field}")
                 if field == "mask_path":
                     if path not in masks:
+                        from .data.dataset import read_required_mask
+                        read_required_mask(item, cfg["MASK_ROOT"])
                         masks[path] = file_sha(path)
                     digest = masks[path]
                 else:
