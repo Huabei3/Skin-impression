@@ -42,7 +42,9 @@ def configure(args, cfg, *, training):
             raise ValueError('Missing --phase1-dir')
         cfg['PHASE1_DIR'] = str(Path(args.phase1_dir).resolve())
         cfg['PRIOR_COLOR_ADAPTER'] = mode
-        cfg['B1_SHA'] = Phase1(cfg['PHASE1_DIR'], mode).sha
+        phase = Phase1(cfg['PHASE1_DIR'], mode)
+        cfg['B1_SHA'] = phase.sha
+        cfg['B1_CACHE_VERSION'] = phase.cache_version
     if args.color_residual:
         cfg['PRIOR_COLOR_RESIDUAL'] = True
     if args.resume or not training:

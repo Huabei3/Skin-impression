@@ -310,7 +310,7 @@ def formal_eval(args):
     """Use the exact recorded training configuration. No architecture guessing."""
     import tempfile
     from predict_p.gt import resolve_gt
-    from predict_p.data.phase1 import Phase1
+    from predict_p.data.phase1 import Phase1, cache_version
     if not args.resume or args.split == "train":
         raise ValueError("--formal requires --resume PATH/best_model.pth and val or test")
     allowed = {"--formal", "--resume", "--output-root", "--split", "--num-workers"}
@@ -326,6 +326,8 @@ def formal_eval(args):
     from predict_p.formal import verify_eval
     verify_eval(path, cfg)
     resolve_gt(cfg, attributes=cfg["ATTRIBUTE_GT_DIR"], formal=True)
+    if cfg.get("B1_SHA") and cfg["B1_CACHE_VERSION"] != cache_version():
+        raise ValueError("B1 preprocessing version changed")
     if cfg.get("B1_SHA") and Phase1(cfg["PHASE1_DIR"], cfg["PRIOR_COLOR_ADAPTER"]).sha != cfg["B1_SHA"]:
         raise ValueError("B1 assets changed")
     train_dir = Path(cfg["OUTPUT_DIR"]).resolve()

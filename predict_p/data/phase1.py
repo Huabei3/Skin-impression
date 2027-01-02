@@ -80,11 +80,27 @@ def _xyz_to_lab(xyz, white):
     return np.column_stack((116*y-16, 500*(x-y), 200*(y-z)))
 
 
+def cache_version():
+    """Include both the transform and resize implementation plus numerical libraries."""
+    import PIL
+    import scipy
+    import torchvision
+    src = Path(__file__)
+    h = hashlib.sha256()
+    for file in (src, src.with_name("dataset.py")):
+        h.update(file.read_bytes().replace(b"\r\n", b"\n"))
+    for version in (PIL.__version__, scipy.__version__, np.__version__, torchvision.__version__,
+                    *LUTS.values()):
+        h.update(str(version).encode())
+    return h.hexdigest()
+
+
 class Phase1:
     def __init__(self, root, mode='cat16'):
         if mode not in ('cat16','lut_only'):
             raise ValueError(mode)
         self.mode = mode
+        self.cache_version = cache_version()
         root = Path(root)
         for name, sha in LUTS.items():
             if hashlib.sha256((root/name).read_bytes()).hexdigest() != sha:
@@ -179,11 +195,14 @@ class Phase1:
         import io
         raw = Path(path).read_bytes()
         key = hashlib.sha256(raw).hexdigest()
-        folder = cache/self.mode/self.sha/scene_key(name)
+        folder = cache/self.cache_version/self.mode/self.sha/scene_key(name)
         file = folder/f'{key}.png'
         if file.exists():
             with Image.open(file) as image:
-                return image.convert('RGB')
+                image.load()
+                if image.mode != "RGB" or image.size != tuple(reversed(resize.size)):
+                    raise ValueError(f"Invalid Phase1 cache for {name}: {file}")
+                return image.copy()
         with Image.open(io.BytesIO(raw)) as image:
             result = resize(self.image(image.convert('RGB'), name))
         folder.mkdir(parents=True, exist_ok=True)

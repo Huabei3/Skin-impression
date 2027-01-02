@@ -135,3 +135,21 @@ class BackboneTests(unittest.TestCase):
                         *shlex.split(flags)], config_only=True)
             self.assertEqual(cfg["MODEL"]["face_stream"]["rgb_pretrained"], expected)
             self.assertFalse(cfg["MODEL"]["global_stream"]["pretrained"])
+
+class CacheTests(unittest.TestCase):
+    def test_cold_warm_and_new_version(self):
+        from PIL import Image
+        from predict_p.data.phase1 import Phase1, cache_version
+        from predict_p.data.dataset import ResizeKeepAspect
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)/"test.png"
+            Image.new("RGB", (6, 8), "red").save(p)
+            a = Phase1.__new__(Phase1)
+            a.sha, a.mode, a.cache_version = "test", "cat16", cache_version()
+            args = (p, "f01ih3k_01", ResizeKeepAspect((9, 12)), Path(folder))
+            with patch.object(a, "image", side_effect=lambda img, name: img) as convert:
+                self.assertEqual(a.cached(*args).tobytes(), a.cached(*args).tobytes())
+                self.assertEqual(convert.call_count, 1)
+                a.cache_version = "other"
+                a.cached(*args)
+                self.assertEqual(convert.call_count, 2)
