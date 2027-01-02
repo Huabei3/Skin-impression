@@ -257,3 +257,17 @@ class FormalIntegration(unittest.TestCase):
                 comparison = evaluate_scores(res["predictions"][:,0], torch.arange(16).numpy()/16)
                 self.assertAlmostEqual(comparison["pearson_r"], metrics["pearson_r"], places=7)
                 self.assertEqual(len(json.loads((folder/"data.json").read_text())["splits"]["test"]), 16)
+
+class WorkbookTests(unittest.TestCase):
+    def test_center_sheet_names(self):
+        import numpy as np
+        import openpyxl as xl
+        from predict_p.test_only import write_deltae_sheets
+        wb = xl.Workbook()
+        data = np.array([[55., 11., 22.]])
+        record = dict(original_name="f01ih3k_01",scene_person="f01i")
+        for name in gt.HEADS:
+            write_deltae_sheets(wb, "_"+name, data, data, [record],
+                                xl.styles.Font(), xl.styles.PatternFill(), xl.styles.Border())
+        self.assertEqual(len(wb.sheetnames),31)
+        self.assertTrue(all(len(k) <= 31 for k in wb.sheetnames))

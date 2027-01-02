@@ -511,7 +511,7 @@ def write_deltae_sheets(wb, suffix, pred_lab_arr, gt_lab_arr, metadata, header_f
         ch_stats += [
             (f"MAE_{cname}", float(np.mean(np.abs(p_ch - g_ch))) if p_ch.size else float("nan")),
             (f"bias_{cname}", float(np.mean(p_ch - g_ch)) if p_ch.size else float("nan")),
-            (f"r_{cname}", float(np.corrcoef(p_ch, g_ch)[0, 1]) if p_ch.size > 2 else float("nan")),
+            (f"r_{cname}", float(np.corrcoef(p_ch, g_ch)[0, 1]) if p_ch.size > 2 and np.ptp(p_ch) and np.ptp(g_ch) else float("nan")),
         ]
     for ri, (k, v) in enumerate([("mean_DE2000", de_mean), ("median_DE2000", de_med),
                                   ("max_DE2000", de_max), ("min_DE2000", de_min),
@@ -522,7 +522,8 @@ def write_deltae_sheets(wb, suffix, pred_lab_arr, gt_lab_arr, metadata, header_f
     ws_o.column_dimensions["B"].width = 16
 
     # PerGroup deltaE
-    ws_p = wb.create_sheet(f"DeltaE_PerGroup{suffix}")
+    group_title = f"DeltaE_PerGroup{suffix}"
+    ws_p = wb.create_sheet(group_title if len(group_title) <= 31 else f"DE_PerGroup{suffix}")
     write_header(ws_p, ["Model", "iOr", "Scene", "n_samples", "mean_DE2000"])
     groups = {}
     for i, meta in enumerate(metadata):
@@ -543,7 +544,8 @@ def write_deltae_sheets(wb, suffix, pred_lab_arr, gt_lab_arr, metadata, header_f
         ws_p.column_dimensions[xl.utils.get_column_letter(i)].width = w
 
     # RawData deltaE
-    ws_r = wb.create_sheet(f"DeltaE_RawData{suffix}")
+    raw_title = f"DeltaE_RawData{suffix}"
+    ws_r = wb.create_sheet(raw_title if len(raw_title) <= 31 else f"DE_RawData{suffix}")
     write_header(ws_r, ["original_name", "scene_person", "model", "ior", "scene", "DE2000"])
     for ri, (meta, d) in enumerate(zip(metadata, de), 2):
         model, ior, scene = _extract_model_ior_scene(meta["original_name"])
@@ -573,7 +575,7 @@ def compute_per_group_pearson(ps: np.ndarray, ts: np.ndarray, metadata: list) ->
         g = groups[key]
         pa, ta = np.array(g["pred"]), np.array(g["tgt"])
         n = len(pa)
-        pearson_r = float(np.corrcoef(pa, ta)[0, 1]) if n > 1 else float("nan")
+        pearson_r = float(np.corrcoef(pa, ta)[0, 1]) if n > 1 and np.ptp(pa) and np.ptp(ta) else float("nan")
         mae = float(np.mean(np.abs(pa - ta))) if n > 0 else float("nan")
         results.append({"model": g["model"], "ior": g["ior"], "scene": g["scene"],
                          "n_samples": n, "pearson_r": pearson_r, "mae": mae})
