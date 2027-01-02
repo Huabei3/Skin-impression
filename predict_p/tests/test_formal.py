@@ -179,3 +179,81 @@ class MaskTests(unittest.TestCase):
                 check_transformed_mask(t,item)
             t[0,8,8] = 1
             check_transformed_mask(t,item)
+
+class FormalIntegration(unittest.TestCase):
+    """Tiny CPU fixtures only. No research data or project training run."""
+
+    def test_interruption_and_inference(self):
+        import json
+        from types import SimpleNamespace
+        import torch
+        from torch.utils.data import DataLoader
+        from predict_p.formal import run_directory, finish, code_id
+        from predict_p.train import main
+        from predict_p.trainer import Trainer
+        from predict_p.test_only import formal_eval, run_test_with_metadata
+        from predict_p.tests.test_ordinary_guard import Scores, Model
+
+        with tempfile.TemporaryDirectory() as d:
+            image = Path(d) / "stub"
+            image.write_bytes(b"same image")
+            def loaders(cfg):
+                values = []
+                for split in ("train", "val", "test"):
+                    dataset = Scores()
+                    dataset.data_items = [
+                        dict(original_name=f"{split}{j}", face_rgb_path=str(image), global_rgb_path=str(image))
+                        for j in range(len(dataset))]
+                    values.append(DataLoader(dataset, batch_size=8, shuffle=split == "train"))
+                return values
+
+            def build(cfg, **kw):
+                model = Model(1, 10)
+                model.attribute_names = gt.HEADS
+                return model
+
+            def config(tag):
+                cfg = main(["--model-variant", "v3", "--multi-head-loss-mask", "--seed", "666",
+                            "--race", "AS", "--output-root", d, "--exp-name", tag], config_only=True)
+                cfg.update(FORMAL=True, ATTRIBUTE_GT_DIR=d, CODE_SHA=code_id(), DEVICE="cpu", LOGGING={"tensorboard":False})
+                cfg["TRAINING"].update(batch_size=8, num_epochs=3)
+                return cfg
+
+            def execute(tag, resume=None, interrupt=False):
+                torch.manual_seed(765)
+                cfg = config(tag)
+                with run_directory(cfg, resume) as folder:
+                    trainer = Trainer(cfg, resume_path=resume)
+                    original = trainer.train_epoch
+                    def step(i):
+                        if interrupt and i == 1:
+                            raise InterruptedError
+                        return original(i)
+                    trainer.train_epoch = step
+                    trainer.train()
+                    metrics = trainer.test()
+                    finish(cfg, folder, trainer)
+                    last = torch.load(folder/"checkpoints/last.pth", weights_only=True)
+                    return folder, last, metrics
+
+            with patch("predict_p.trainer.create_data_loaders", loaders), patch("predict_p.trainer.create_model", build), \
+                    patch("predict_p.formal.resolve_gt"), patch("predict_p.gt.resolve_gt"):
+                with self.assertRaises(InterruptedError):
+                    execute("resumed", interrupt=True)
+                last = Path(config("resumed")["CHECKPOINT_DIR"])/"last.pth"
+                folder, final, metrics = execute("resumed", str(last))
+                _, reference, _ = execute("reference")
+                for key, tensor in final["model_state_dict"].items():
+                    self.assertTrue(torch.equal(tensor, reference["model_state_dict"][key]))
+                self.assertEqual(final["best_val_r"], reference["best_val_r"])
+                args = SimpleNamespace(resume=str(folder/"checkpoints/best_model.pth"), split="test",
+                                       output_root=None, num_workers=0)
+                with patch("sys.argv", ["test_only.py", "--formal", "--resume", args.resume]):
+                    cfg = formal_eval(args)
+                self.assertNotEqual(Path(cfg["OUTPUT_DIR"]), folder)
+                trainer = Trainer(cfg)
+                res = run_test_with_metadata(trainer, args.resume)
+                from predict_p.metrics import evaluate_scores
+                comparison = evaluate_scores(res["predictions"][:,0], torch.arange(16).numpy()/16)
+                self.assertAlmostEqual(comparison["pearson_r"], metrics["pearson_r"], places=7)
+                self.assertEqual(len(json.loads((folder/"data.json").read_text())["splits"]["test"]), 16)
