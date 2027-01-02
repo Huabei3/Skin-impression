@@ -32,7 +32,7 @@ cd "$PROJECT" || exit 1
 declare -A GROUP_ARGS=(
   [full_v3_loss_mask]="--rgb-backbone simple_cnn --global-backbone simple_cnn"
   [lab_center_v3]="--rgb-backbone simple_cnn --global-backbone simple_cnn --ablation-lab-center --lab-point-csv $LAB_POINT_CSV"
-  [mobilenetv3s_v3]="--rgb-backbone mobilenet_v3_small --global-backbone simple_cnn"
+  [mobilenetv3s_v3]="--rgb-backbone mobilenet_v3_small --rgb-weights imagenet --global-backbone simple_cnn"
   [resnet50_loss_mask_v3]="--rgb-backbone resnet50 --global-backbone simple_cnn"
   # 7.1：必须显式 --rgb-weights imagenet；否则 --rgb-backbone vit_b_16 仍是「随机+冻结」
   [vitb16_v3]="--rgb-backbone vit_b_16 --global-backbone simple_cnn --freeze-backbone --rgb-weights imagenet --batch-size 8"

@@ -120,7 +120,8 @@ class MobileNetV3Backbone(nn.Module):
         super().__init__()
         import torchvision.models as models
         if variant == "small":
-            net = models.mobilenet_v3_small(pretrained=pretrained)
+            weights = models.MobileNet_V3_Small_Weights.IMAGENET1K_V1 if pretrained else None
+            net = models.mobilenet_v3_small(weights=weights)
             in_features = net.classifier[0].in_features  # 576
         elif variant == "large":
             net = models.mobilenet_v3_large(pretrained=pretrained)

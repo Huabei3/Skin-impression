@@ -123,3 +123,15 @@ class LockTests(unittest.TestCase):
             f.write_bytes(b"xyz")
             with self.assertRaises(ValueError):
                 verify_data(dict(cfg, LOCKED_EVAL_ONLY=True), loaders)
+
+class BackboneTests(unittest.TestCase):
+    def test_mobile_only(self):
+        import shlex
+        from predict_p.train import main
+        script = (Path(__file__).resolve().parents[2]/"run_ablation_traditional.sh").read_text(encoding="utf-8")
+        for group, expected in [("mobilenetv3s_v3", True), ("full_v3_loss_mask", False), ("se_fusion_v3", False)]:
+            flags = script.split(f'[{group}]="')[1].split('"')[0]
+            cfg = main(["--model-variant", "v3", "--multi-head-loss-mask", "--race", "CA",
+                        *shlex.split(flags)], config_only=True)
+            self.assertEqual(cfg["MODEL"]["face_stream"]["rgb_pretrained"], expected)
+            self.assertFalse(cfg["MODEL"]["global_stream"]["pretrained"])
