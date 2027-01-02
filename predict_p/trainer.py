@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 
 class Trainer:
+    _updates = None
+
     def __init__(self, config: Dict, resume_path: Optional[str] = None, reset_feminine_head: bool = False):
         self.config = config
         self.device = torch.device(config.get("DEVICE", "cuda") if torch.cuda.is_available() else "cpu")
@@ -34,6 +36,10 @@ class Trainer:
 
         logger.info("Loading datasets...")
         self.train_loader, self.val_loader, self.test_loader = create_data_loaders(self.config)
+        if config.get("PAIR_NUMERIC_GUARD"):
+            for loader in (self.train_loader, self.val_loader, self.test_loader):
+                if loader is not None:
+                    loader.dataset.pair_keys = True
         logger.info(f"Train samples: {len(self.train_loader.dataset)}")
         logger.info(f"Val samples: {len(self.val_loader.dataset)}")
         logger.info(f"Test samples: {len(self.test_loader.dataset)}")
@@ -97,6 +103,38 @@ class Trainer:
         # --- resume ---
         if self.resume_path is not None:
             self._resume_from_checkpoint(self.resume_path)
+
+        if config.get("PAIR_NUMERIC_GUARD") and "PAIR_PROVENANCE" not in config:
+            self._updates = 0
+            self.optimizer.register_step_post_hook(self._count_update)
+
+    def _count_update(self, optimizer, args, kwargs):
+        self._updates += 1
+
+    def _numeric_event(self, kind, **info):
+        # Paired runs have a private output root. Ordinary runs share it across races.
+        root = Path(self.config["RESULT_DIR"] if self._updates is not None
+                    else self.config["OUTPUT_ROOT"])
+        run = root.parent.name if self._updates is not None else root.name
+        with (root / "numerics.jsonl").open("a", encoding="utf8") as stream:
+            stream.write(json.dumps(dict(run=run, event=kind, **info)) + "\n")
+
+    def _verify_updates(self, epoch, batches):
+        planned = len(self.train_loader)
+        if not planned or batches != planned or self._updates != planned:
+            self._numeric_event("update_mismatch", epoch=epoch + 1, planned=planned,
+                                batches=batches, actual=self._updates)
+            raise RuntimeError("Unexpected optimizer update count")
+        for name, tensors in (
+            ("model", self.model.state_dict().values()),
+            ("optimizer", (v for state in self.optimizer.state.values() for v in state.values())),
+        ):
+            checks = [torch.isfinite(v).all().to(self.device) for v in tensors
+                      if torch.is_tensor(v) and v.is_floating_point()]
+            if checks and not torch.stack(checks).all():
+                self._numeric_event("nonfinite_state", epoch=epoch + 1, source=name)
+                raise FloatingPointError(f"Nonfinite {name} state after epoch {epoch + 1}")
+        self._numeric_event("updates", epoch=epoch + 1, planned=planned, actual=self._updates)
 
     def _setup_directories(self) -> None:
         for k in ("OUTPUT_DIR", "CHECKPOINT_DIR", "LOG_DIR", "RESULT_DIR"):
@@ -366,6 +404,8 @@ class Trainer:
         guarded = self.config.get("PAIR_NUMERIC_GUARD", False)
         if guarded and self.scaler:
             raise RuntimeError("Paired updates require FP32")
+        if self._updates is not None:
+            self._updates = 0
         self.model.train()
         self._keep_frozen_backbones_eval()
         total_loss = 0.0
@@ -383,15 +423,19 @@ class Trainer:
                 if epoch == batch_idx == 0:
                     self.first_keys = list(keys)
                 def event(kind, **info):
-                    root = Path(self.config["OUTPUT_ROOT"])
-                    row = dict(run=root.name, epoch=epoch+1, batch=batch_idx+1, keys=keys,
-                               valid=batch["attribute_mask"].sum(0).tolist(), event=kind, **info)
-                    with (root/"numerics.jsonl").open("a", encoding="utf8") as f:
-                        f.write(json.dumps(row)+"\n")
+                    self._numeric_event(kind, epoch=epoch + 1, batch=batch_idx + 1, keys=keys,
+                                        valid=batch["attribute_mask"].sum(0).tolist(), **info)
                 def fail(kind):
                     event(kind)
                     self.optimizer.zero_grad(set_to_none=True)
                     raise FloatingPointError(f"{kind} epoch={epoch+1} batch={batch_idx+1}")
+                counts = batch["attribute_mask"].sum(0)
+                if not counts.any():
+                    fail("no_valid_scores")
+                if self._updates is not None and self.criterion.pearson_weight > 0:
+                    short = (counts < self.criterion.pearson_min_samples).nonzero().flatten().tolist()
+                    if short:
+                        event("insufficient_for_pearson", heads=short)
             face_rgb = batch["face_rgb"].to(self.device, non_blocking=True)
             global_rgb = batch.get("global_rgb", face_rgb).to(self.device, non_blocking=True)
             target_score = self._get_target_from_batch(batch)
@@ -418,6 +462,8 @@ class Trainer:
                         skin_mask=self._get_skin_mask_from_batch(batch))
                 pred_centers = None; target_center = None; center_mask = None
 
+            if guarded and pred_centers is not None and not torch.isfinite(pred_centers).all():
+                fail("nonfinite_centers")
             if guarded and not torch.isfinite(pred_logits).all():
                 fail("nonfinite_logits")
             pred_logits = torch.nan_to_num(pred_logits, nan=0.0, posinf=1e6, neginf=-1e6)
@@ -476,6 +522,8 @@ class Trainer:
             if progress.disable and (batch_idx == 0 or (batch_idx + 1) % max(1, len(self.train_loader) // 5) == 0):
                 logger.info(f"  Batch {batch_idx+1}/{len(self.train_loader)} loss={float(loss.item()):.4f} r={pearson_r:.4f}")
 
+        if self._updates is not None:
+            self._verify_updates(epoch, num_batches)
         if self.scheduler is not None:
             self.scheduler.step(epoch + 1)
 
@@ -488,6 +536,23 @@ class Trainer:
             "pearson_loss": pearson_loss_sum / num_batches,
             "center_loss": center_loss_sum / num_batches,
         }
+
+    def _metric_inputs(self, logits, targets, batch):
+        if self.config.get("PAIR_NUMERIC_GUARD") and self._multi_head:
+            names = self._attribute_names
+            index = names.index("01Preference") if "01Preference" in names else 0
+            keep = batch["attribute_mask"][:, index].to(self.device) > 0.5
+            return logits[keep, index:index + 1], targets[keep, index:index + 1]
+        if self._multi_head and logits.shape[1] > 1:
+            return logits[:, :1], targets[:, :1] if targets.ndim == 2 else targets
+        return logits, targets
+
+    def _check_eval_output(self, output, batch, stage):
+        if self.config.get("PAIR_NUMERIC_GUARD"):
+            tensors = output if isinstance(output, tuple) else (output,)
+            if any(not torch.isfinite(value).all() for value in tensors):
+                self._numeric_event("nonfinite_output", stage=stage, keys=batch["original_name"])
+                raise FloatingPointError(f"Nonfinite {stage} predictions")
 
     @torch.no_grad()
     def validate(self) -> Dict[str, float]:
@@ -508,11 +573,10 @@ class Trainer:
             model_out = self.model(face_rgb, face_uv, global_rgb, stat_features=stat_features,
                         lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None,
                         skin_mask=self._get_skin_mask_from_batch(batch))
-            if self._lab_center:
-                pred_logits = model_out[0]
-            else:
-                pred_logits = model_out
-            pred_logits = torch.nan_to_num(pred_logits, nan=0.0, posinf=1e6, neginf=-1e6)
+            pred_logits = model_out[0] if self._lab_center else model_out
+            self._check_eval_output(model_out, batch, "validation")
+            if not self.config.get("PAIR_NUMERIC_GUARD"):
+                pred_logits = torch.nan_to_num(pred_logits, nan=0.0, posinf=1e6, neginf=-1e6)
             # F02: 验证损失也必须带 mask，否则未测属性的 0.0 目标会把 val_loss 打脏
             val_attr_mask = batch.get("attribute_mask", None)
             if val_attr_mask is not None:
@@ -520,15 +584,13 @@ class Trainer:
             loss, _ = self.criterion(pred_logits, target_score, val_attr_mask)
             if torch.isfinite(loss):
                 losses.append(float(loss.item()))
+            elif self.config.get("PAIR_NUMERIC_GUARD"):
+                self._numeric_event("nonfinite_val_loss", keys=batch["original_name"])
+                raise FloatingPointError("Nonfinite validation loss")
 
-            # 多 head 时只取第 0 个（preference_score）计算 metrics
-            if self._multi_head and pred_logits.shape[1] > 1:
-                pred_for_metrics = pred_logits[:, 0:1]
-                tgt_for_metrics = target_score[:, 0:1] if target_score.dim() == 2 and target_score.shape[1] > 1 else target_score
-            else:
-                pred_for_metrics = pred_logits
-                tgt_for_metrics = target_score
-
+            pred_for_metrics, tgt_for_metrics = self._metric_inputs(pred_logits, target_score, batch)
+            if not tgt_for_metrics.numel():
+                continue
             all_pred.append(torch.sigmoid(pred_for_metrics).cpu())
             all_tgt.append(self._maybe_normalize_target_score(tgt_for_metrics).cpu())
 
@@ -781,16 +843,12 @@ class Trainer:
                         lab_point=self._get_lab_point_from_batch(batch) if self._lab_vec else None,
                         skin_mask=self._get_skin_mask_from_batch(batch))
             # A9/A13/A14/A15: center head 存在时 model 返回 (scores, centers)，这里只取 scores
+            self._check_eval_output(model_out, batch, "test")
             pred_logits = model_out[0] if isinstance(model_out, tuple) else model_out
 
-            # 多 head 时只取第 0 个（preference_score）计算 metrics
-            if self._multi_head and pred_logits.shape[1] > 1:
-                pred_for_metrics = pred_logits[:, 0:1]
-                tgt_for_metrics = target_score[:, 0:1] if target_score.dim() == 2 and target_score.shape[1] > 1 else target_score
-            else:
-                pred_for_metrics = pred_logits
-                tgt_for_metrics = target_score
-
+            pred_for_metrics, tgt_for_metrics = self._metric_inputs(pred_logits, target_score, batch)
+            if not tgt_for_metrics.numel():
+                continue
             all_pred.append(torch.sigmoid(pred_for_metrics).cpu())
             all_tgt.append(self._maybe_normalize_target_score(tgt_for_metrics).cpu())
 

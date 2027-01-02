@@ -172,6 +172,14 @@ class ScoreOnlyLoss(nn.Module):
         self.skipped_corr = []
         self.head_index = 0
         use_mask = mask is not None
+        if self.guarded:
+            valid = torch.isfinite(target_score)
+            if use_mask:
+                if not torch.all((mask == 0) | (mask == 1)):
+                    raise FloatingPointError("Invalid score mask")
+                valid = valid | (mask == 0)
+            if not valid.all():
+                raise FloatingPointError("Nonfinite score with valid label")
         # --- 多头：逐 head 计算取平均 ---
         if pred_score_logits.dim() == 2 and pred_score_logits.shape[1] > 1:
             num_heads = pred_score_logits.shape[1]

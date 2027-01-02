@@ -688,6 +688,10 @@ def main(argv=None, *, config_only=False):
                     raise FileNotFoundError(book)
 
     config["NAN_HANDLING"] = args.nan_handling
+    if (config.get("MODEL_VARIANT") == "v3" and config.get("MULTI_HEAD")
+            and args.nan_handling == "loss_mask"):
+        config["PAIR_NUMERIC_GUARD"] = True
+        config["TRAINING"] = dict(config["TRAINING"], mixed_precision=False)
     # ======================================
 
     log_level_name = str(config.get("LOGGING", {}).get("level", "INFO")).upper()
