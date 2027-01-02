@@ -2,10 +2,10 @@
 # Two independent tmux queues for the D24 identity screen.
 set -eo pipefail
 D=/root/autodl-tmp
-cd "$D/deepskin_d24"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source /root/miniconda3/etc/profile.d/conda.sh
 conda activate deepskin
-out="$D/pair30_d24"
+out="$PWD/_local/pair30_d24"
 args=(--design d24 --gt "$D/gt30_pair_fix1" --data "$D" --out "$out")
 set -u
 arch=${1:?gated or se_gated}
@@ -97,5 +97,5 @@ echo "$(date -Is) finished $queue $race"
 if [[ "$race" == extra ]]; then
   echo "Waiting for original $arch queue before checking remaining runs"
   flock "$out/logs/$arch.queue.lock" true
-  exec bash "$D/deepskin_d24/ops/pair24_live.sh" "$arch" start all
+  exec bash "$PWD/ops/pair24_live.sh" "$arch" start all
 fi

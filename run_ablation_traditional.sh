@@ -12,9 +12,10 @@
 #   DRY_RUN=1 bash run_ablation_traditional.sh   # 只打印命令不执行
 set -u
 
+PROJECT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
 DATA=${DATA:-/root/autodl-tmp}
-OUT=${OUT:-/root/autodl-tmp/deepskin_module/predict_p/output}
-GT=${GT:-/root/autodl-tmp/gt/toMax_gt.xlsx}
+OUT=${OUT:-$PROJECT/predict_p/output}
+GT=${GT:-/root/autodl-tmp/gt30_pair_fix1/toMax_gt.xlsx}
 LAB_POINT_CSV=${LAB_POINT_CSV:-/root/autodl-tmp/peggy/lab_point_by_name.csv}
 RACES=${RACES:-"CA AS SA AF"}
 EXP_GROUPS=${EXP_GROUPS:-"all"}
@@ -25,7 +26,7 @@ SEED=${SEED:-666}
 DRY_RUN=${DRY_RUN:-0}
 PY=${PY:-/root/miniconda3/envs/deepskin/bin/python}
 
-cd /root/autodl-tmp/deepskin_module || { echo "deepskin_module not found"; exit 1; }
+cd "$PROJECT" || exit 1
 
 # 每组的额外参数（用 | 分隔，便于用 EXP_GROUPS 过滤）
 declare -A GROUP_ARGS=(

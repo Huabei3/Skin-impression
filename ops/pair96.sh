@@ -2,10 +2,10 @@
 # Two independent tmux queues for the approved fix1 code snapshot.
 set -eo pipefail
 D=/root/autodl-tmp
-cd "$D/deepskin_pair_fix1"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 source /root/miniconda3/etc/profile.d/conda.sh
 conda activate deepskin
-out="$D/pair30_formal_fix1"
+out="$PWD/_local/pair30_formal_fix1"
 args=(--gt "$D/gt30_pair_fix1" --data "$D" --out "$out")
 set -u
 arch=${1:?gated or se_gated}
