@@ -24,6 +24,11 @@ NW=${NW:-4}
 BS=${BS:-16}
 SEED=${SEED:-666}
 DRY_RUN=${DRY_RUN:-0}
+RESUME=${RESUME:-0}
+if [[ "$RESUME" == 1 && ("$EXP_GROUPS" == all || "$EXP_GROUPS" == *[[:space:],]* || "$RACES" == *[[:space:]]*) ]]; then
+  echo "Set RACES and EXP_GROUPS to exactly one interrupted job." >&2
+  exit 1
+fi
 PY=${PY:-/root/miniconda3/envs/deepskin/bin/python}
 
 cd "$PROJECT" || exit 1
@@ -55,6 +60,9 @@ run_one () {
     --exp-name "$EXP" --num-workers "$NW" --batch-size "$BS" --seed "$SEED")
   # shellcheck disable=SC2206
   CMD+=($args_str)
+  if [[ "$RESUME" == 1 ]]; then
+    CMD+=(--resume "$OUT/$EXP/predict_p_$RACE/checkpoints/last.pth")
+  fi
   if [ "$DRY_RUN" = "1" ]; then
     echo "  (dry-run) CUDA_VISIBLE_DEVICES=$GPU ${CMD[*]}"
     return 0

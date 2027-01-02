@@ -1,4 +1,4 @@
-"""Isolated legacy B1 comparisons. Prints commands unless --run is given."""
+"""Legacy B1 comparisons and opt-in B2 pooling. Prints commands unless --run is given."""
 import argparse
 from pathlib import Path
 import shlex
@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-MODES = {'B0':(), 'LUT':('lut_only',), 'CAT16':('cat16',),
+MODES = {'B0':(), 'B2':(), 'LUT':('lut_only',), 'CAT16':('cat16',),
          'LUT_res':('lut_only','--color-residual'), 'CAT16_res':('cat16','--color-residual')}
 
 
@@ -19,7 +19,10 @@ def main():
     p.add_argument('--group',nargs='+',choices=MODES,default=['B0','LUT','CAT16'])
     p.add_argument('--seed',nargs='+',type=int,default=[666])
     p.add_argument('--run',action='store_true')
+    p.add_argument('--resume', action='store_true', help='Resume one interrupted task from last.pth')
     args = p.parse_args()
+    if args.resume and len(args.group)*len(args.race)*len(args.seed) != 1:
+        p.error('Resume exactly one group, race and seed')
     gt = (args.gt_excel or args.data_root/'gt/toMax_gt.xlsx').resolve()
     out = ROOT/'predict_p/output'
     jobs = {}
@@ -33,7 +36,7 @@ def main():
                     p.error('bad seed')
                 name = f'ICME_prior_{group}_v3_legacy_s{seed}'
                 dest = out/name/f'predict_p_{race}'
-                if dest.resolve() != dest or dest.exists() or dest in jobs:
+                if dest.resolve() != dest or (dest.exists() and not args.resume) or dest in jobs:
                     raise FileExistsError(f'Duplicate or existing task {dest}')
                 cmd = [sys.executable,'-B',str(ROOT/'predict_p/train.py'),'--model-variant','v3',
                        '--formal','--gt-excel',str(gt),'--split-mode','legacy','--multi-head-loss-mask','--race',race,
@@ -42,6 +45,13 @@ def main():
                        '--exp-name',name,'--num-workers','4','--batch-size','16','--seed',str(seed)]
                 if flags:
                     cmd += ['--color-adapter',flags[0],'--phase1-dir',str(args.phase1_dir.resolve()),*flags[1:]]
+                if group == 'B2':
+                    cmd += ['--skin-mask-pool', '--mask-root', str((args.data_root/'mask').resolve())]
+                if args.resume:
+                    last = dest/'checkpoints/last.pth'
+                    if not last.is_file() or (dest/'COMPLETE.json').exists():
+                        raise ValueError(f'No interrupted task at {dest}')
+                    cmd += ['--resume', str(last)]
                 jobs[dest] = cmd
     if args.run and any(MODES[g] for g in args.group):
         from predict_p.data.phase1 import Phase1
